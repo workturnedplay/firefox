@@ -4005,23 +4005,26 @@ void nsHttpConnectionMgr::DoSpeculativeConnectionInternal(
     return;
   }
 
+  uint32_t parallelSpeculativeConnectLimit =
+      aTrans->ParallelSpeculativeConnectLimit()
+          ? *aTrans->ParallelSpeculativeConnectLimit()
+          : gHttpHandler->ParallelSpeculativeConnectLimit();
   nsIHttpChannelInternal::ProxyDNSStrategy strategy = GetProxyDNSStrategyHelper(
       aEnt->mConnInfo->ProxyType(), aEnt->mConnInfo->ProxyFlag());
   // Speculative connections can be triggered by non-Necko consumers,
   // so add an extra check to ensure HTTPS RR isn't fetched when a proxy is
-  // used.
+  // used. Don't fetch it for ordinary speculative connections when their
+  // limit is zero: the connection limit below would prevent a socket from
+  // being created. Keep the lookup for fallback transactions so their
+  // callback timing remains unchanged.
   if (aFetchHTTPSRR &&
+      (parallelSpeculativeConnectLimit > 0 || aTrans->IsForFallback()) &&
       strategy == nsIHttpChannelInternal::PROXY_DNS_STRATEGY_ORIGIN &&
       NS_SUCCEEDED(aTrans->FetchHTTPSRR())) {
     // nsHttpConnectionMgr::DoSpeculativeConnection will be called again
     // when HTTPS RR is available.
     return;
   }
-
-  uint32_t parallelSpeculativeConnectLimit =
-      aTrans->ParallelSpeculativeConnectLimit()
-          ? *aTrans->ParallelSpeculativeConnectLimit()
-          : gHttpHandler->ParallelSpeculativeConnectLimit();
   bool ignoreIdle = aTrans->IgnoreIdle() ? *aTrans->IgnoreIdle() : false;
   bool allow1918 = aTrans->Allow1918() ? *aTrans->Allow1918() : false;
 

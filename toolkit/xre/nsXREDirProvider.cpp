@@ -466,6 +466,7 @@ nsXREDirProvider::GetFile(const char* aProperty, bool* aPersistent,
 #endif  // defined(XP_UNIX) && !defined(XP_MACOSX)
   else if (!strcmp(aProperty, XRE_USER_SYS_EXTENSION_DIR)) {
 #ifdef ENABLE_SYSTEM_EXTENSION_DIRS
+#  error "ENABLE_SYSTEM_EXTENSION_DIRS must remain disabled"
     rv = GetSysUserExtensionsDirectory(getter_AddRefs(file));
 #endif
   } else if (!strcmp(aProperty, XRE_USER_RUNTIME_DIR)) {

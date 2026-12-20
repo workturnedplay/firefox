@@ -9,6 +9,9 @@ run-if = [
 ["test_FOGIPCLimit.js"]
 
 ["test_FOGInit.js"]
+skip-if = [
+  "true", # This build intentionally forbids Glean's negative-port recording mode.
+]
 run-if = [
   "appname != 'thunderbird'", # Won't run on thunderbird due to a race condition with the generated serverknobs conf.
 ]
@@ -67,18 +70,7 @@ skip-if = [
 ["test_PingReset.js"]
 run-if = ["os != 'android'"] # Android does not reload JOG on reset.
 
-["test_PrefsBackup.js"]
-run-if = ["os != 'android'"] # Android does not provide prefs-based backup to the SDK.
 
-["test_PrefsBackup_enforce.js"]
-# Android does not provide prefs-based backup to the SDK.
-# Nimbus setup requires the messaging-system logger, which isn't available on TB.
-run-if = ["os != 'android' && appname != 'thunderbird'"]
-
-["test_PrefsBackup_unenforce.js"]
-# Android does not provide prefs-based backup to the SDK.
-# Nimbus setup requires the messaging-system logger, which isn't available on TB.
-run-if = ["os != 'android' && appname != 'thunderbird'"]
 
 ["test_ProfilerMarkers.js"]
 head = "head_ProfilerMarkers.js"

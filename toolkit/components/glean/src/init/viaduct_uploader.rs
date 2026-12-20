@@ -39,13 +39,9 @@ impl PingUploader for ViaductUploader {
             return UploadResult::done();
         }
 
-        let debug_tagged = upload_request
-            .headers
-            .iter()
-            .any(|(name, _)| name == "X-Debug-ID");
         let localhost_port = static_prefs::pref!("telemetry.fog.test.localhost_port");
         if localhost_port < 0
-            || (localhost_port == 0 && !debug_tagged && cfg!(feature = "disable_upload"))
+            || (localhost_port == 0 && cfg!(feature = "disable_upload"))
         {
             log::info!("FOG Ping uploader faking success");
             return UploadResult::http_status(200);

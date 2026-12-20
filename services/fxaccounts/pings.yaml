@@ -36,7 +36,7 @@ fx-accounts-client-info:
   include_client_id: false
   send_if_empty: false
   metadata:
-    follows_collection_enabled: false
+    follows_collection_enabled: true
     # no `ping_schedule` metadata, we submit this ping manually.
   bugs:
     - https://bugzilla.mozilla.org/show_bug.cgi?id=2049938

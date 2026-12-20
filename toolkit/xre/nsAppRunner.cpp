@@ -6477,6 +6477,23 @@ nsresult XREMain::XRE_mainRun() {
     // files can't override JS engine start-up prefs.
     mDirProvider.FinishInitializingUserPrefs();
 
+    // Discard user-value overrides for telemetry controls.
+    static constexpr const char* kTelemetryPrefsToClear[] = {
+        "toolkit.telemetry.unified",
+        "toolkit.telemetry.archive.enabled",
+        "datareporting.policy.dataSubmissionEnabled",
+        "datareporting.healthreport.uploadEnabled",
+        "datareporting.usage.uploadEnabled",
+        "telemetry.fog.test.localhost_port",
+        "telemetry.fog.enable_store_submitted_pings",
+        "telemetry.fog.backup.client_id",
+    };
+
+    for (const char* pref : kTelemetryPrefsToClear) {
+      rv = Preferences::ClearUser(pref);
+      NS_ENSURE_SUCCESS(rv, rv);
+    }
+
     // Now that the profiler, directory services, and prefs have been
     // initialized we can find the download directory, where the profiler can
     // write profiles when user stops the profiler using POSIX signal handling.

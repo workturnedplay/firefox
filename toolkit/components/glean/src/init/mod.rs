@@ -17,16 +17,14 @@ use xpcom::{RefPtr, XpCom};
 
 use glean::{ClientInfoMetrics, Configuration, ConfigurationBuilder};
 
-#[cfg(not(target_os = "android"))]
-mod prefs_backup;
+
 #[cfg(not(target_os = "android"))]
 mod upload_pref;
 #[cfg(not(target_os = "android"))]
 mod user_activity;
 mod viaduct_uploader;
 
-#[cfg(not(target_os = "android"))]
-use prefs_backup::PrefsBackup;
+
 #[cfg(not(target_os = "android"))]
 use upload_pref::UploadPrefObserver;
 #[cfg(not(target_os = "android"))]
@@ -48,8 +46,24 @@ pub extern "C" fn fog_init(
     let enable_store_submitted_pings =
         static_prefs::pref!("telemetry.fog.enable_store_submitted_pings");
     let recording_enabled = static_prefs::pref!("telemetry.fog.test.localhost_port") < 0;
+
+    // This build must never initialize Glean with collection or uploads enabled.
+    if !cfg!(feature = "disable_upload")
+        || upload_enabled
+        || recording_enabled
+        || enable_store_submitted_pings
+    {
+        log::error!(
+            "Refusing to initialize FOG: disable_upload={}, upload_enabled={}, recording_enabled={}, enable_store_submitted_pings={}",
+            cfg!(feature = "disable_upload"),
+            upload_enabled,
+            recording_enabled,
+            enable_store_submitted_pings
+        );
+        return NS_ERROR_FAILURE;
+    }
+
     let uploader = Some(Box::new(ViaductUploader) as Box<dyn glean::net::PingUploader>);
-    let backup = Some(Box::new(PrefsBackup) as Box<dyn glean::ExternalBackup>);
 
     fog_init_internal(
         data_path_override,
@@ -60,7 +74,7 @@ pub extern "C" fn fog_init(
         // so we take in `disable` but pass on `enable`.
         !disable_internal_pings,
         enable_store_submitted_pings,
-        backup,
+        None,
     )
     .into()
 }
@@ -105,7 +119,7 @@ fn fog_init_internal(
     uploader: Option<Box<dyn glean::net::PingUploader>>,
     enable_internal_pings: bool,
     enable_store_submitted_pings: bool,
-    backup: Option<Box<dyn glean::ExternalBackup>>,
+    _backup: Option<Box<dyn glean::ExternalBackup>>,
 ) -> Result<(), nsresult> {
     let timer_id = metrics::fog::initializations.start();
 
@@ -135,7 +149,7 @@ fn fog_init_internal(
     // Register all custom pings before we initialize.
     pings::register_pings(Some(&conf.application_id));
 
-    glean::initialize(conf, client_info, backup);
+    glean::initialize(conf, client_info, None);
 
     metrics::fog::initializations.stop_and_accumulate(timer_id);
 

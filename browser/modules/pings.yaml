@@ -35,7 +35,7 @@ context-id-deletion-request:
   notification_emails:
     - mconley@mozilla.com
   metadata:
-    follows_collection_enabled: false
+    follows_collection_enabled: true
     include_info_sections: false
   uploader_capabilities:
     - ohttp

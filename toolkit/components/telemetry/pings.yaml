@@ -19,7 +19,7 @@ usage-reporting:
   notification_emails:
     - loines@mozilla.com
   metadata:
-    follows_collection_enabled: false
+    follows_collection_enabled: true
     include_info_sections: false
     ping_schedule:
       - baseline
@@ -48,7 +48,7 @@ usage-deletion-request:
   notification_emails:
     - loines@mozilla.com
   metadata:
-    follows_collection_enabled: false
+    follows_collection_enabled: true
     include_info_sections: false
   reasons:
     set_upload_enabled: |
@@ -73,7 +73,7 @@ onboarding-opt-out:
     - loines@mozilla.com
     - dberry@mozilla.com
   metadata:
-    follows_collection_enabled: false
+    follows_collection_enabled: true
     include_info_sections: false
   reasons:
     set_upload_enabled: |

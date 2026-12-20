@@ -16,6 +16,17 @@ Services.prefs.setIntPref(LOCALHOST_PREF, 45326);
 // We need to initialize it once, otherwise operations will be stuck in the pre-init queue.
 Services.fog.initializeFOG();
 
+add_task(function test_fog_does_not_store_backup_client_id() {
+  // Ensure Glean has finished initializing.
+  Glean.fog.initializations.testGetValue();
+
+  Assert.equal(
+    "",
+    Services.prefs.getStringPref("telemetry.fog.backup.client_id"),
+    "FOG must not persist a client ID in preferences."
+  );
+});
+
 add_task(function test_fog_upload_only() {
   // Don't forget to point the telemetry server to localhost, or Telemetry
   // might make a non-local connection during the test run.

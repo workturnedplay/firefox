@@ -58,6 +58,8 @@
 #include "nsStringFwd.h"
 #include "nsTHashSet.h"
 #include "nsToolkitCompsCID.h"
+//#include "nsPrintfCString.h" // probably not needed as something else brings it along
+//#include "nsString.h" // probably not needed as something else brings it along
 
 using namespace mozilla::dom;
 
@@ -963,11 +965,29 @@ void PermissionManager::InitDB(bool aRemoveFile) {
   });
 
   if (!mPermissionsFile) {
+    //This logs both the lookup result and the directory path. On failure it prints <null> if no file was returned. It also retains the existing fallback and error-handling behaviour.
+    auto logDirectoryLookup = [](const char* aDirectoryKey, nsresult aRv,
+                                 nsIFile* aDirectory) {
+      nsCString path =
+          aDirectory ? aDirectory->HumanReadablePath() : nsCString("<null>");
+
+      NS_WARNING(nsPrintfCString(
+                     "PermissionManager: %s lookup rv=0x%08X path='%s'",
+                     aDirectoryKey, static_cast<unsigned int>(aRv),
+                     path.get())
+                     .get());
+    };
+
     nsresult rv = NS_GetSpecialDirectory(NS_APP_PERMISSION_PARENT_DIR,
                                          getter_AddRefs(mPermissionsFile));
+    logDirectoryLookup(NS_APP_PERMISSION_PARENT_DIR, rv,
+                       mPermissionsFile.get());
+
     if (NS_FAILED(rv)) {
       rv = NS_GetSpecialDirectory(NS_APP_USER_PROFILE_50_DIR,
                                   getter_AddRefs(mPermissionsFile));
+      logDirectoryLookup(NS_APP_USER_PROFILE_50_DIR, rv,
+                         mPermissionsFile.get());
       if (NS_FAILED(rv)) {
         return;
       }

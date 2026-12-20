@@ -760,20 +760,74 @@
           "search": {
             "base": "https://duckduckgo.com/",
             "params": [
-              {
-                "name": "t",
-                "value": "{partnerCode}"
-              }
+              { "name": "kp", "value": "-1" },
+              { "name": "kf", "value": "1" },
+              { "name": "kaf", "value": "1" },
+              { "name": "kac", "value": "-1" },
+              { "name": "kae", "value": "-1" },
+              { "name": "kd", "value": "1" },
+              { "name": "kh", "value": "1" },
+              { "name": "kg", "value": "g" },
+              { "name": "k5", "value": "-1" },
+              { "name": "kj", "value": "d" },
+              { "name": "kx", "value": "r" },
+              { "name": "ku", "value": "1" },
+              { "name": "ko", "value": "1" },
+              { "name": "k1", "value": "-1" },
+              { "name": "kv", "value": "1" },
+              { "name": "kaj", "value": "m" },
+              { "name": "kam", "value": "osm" },
+              { "name": "kav", "value": "1" },
+              { "name": "kc", "value": "1" },
+              { "name": "n", "value": "1" },
+              { "name": "kk", "value": "1" },
+              { "name": "kak", "value": "-1" },
+              { "name": "kax", "value": "-1" },
+              { "name": "kaq", "value": "-1" },
+              { "name": "kap", "value": "-1" },
+              { "name": "kao", "value": "-1" },
+              { "name": "kau", "value": "-1" },
+              { "name": "kw", "value": "s" },
+              { "name": "km", "value": "m" },
+              { "name": "kai", "value": "1" },
+              { "name": "k18", "value": "1" }
             ],
             "searchTermParamName": "q"
           },
           "suggestions": {
             "base": "https://ac.duckduckgo.com/ac/",
             "params": [
-              {
-                "name": "type",
-                "value": "list"
-              }
+              { "name": "kp", "value": "-1" },
+              { "name": "kf", "value": "1" },
+              { "name": "kaf", "value": "1" },
+              { "name": "kac", "value": "-1" },
+              { "name": "kae", "value": "-1" },
+              { "name": "kd", "value": "1" },
+              { "name": "kh", "value": "1" },
+              { "name": "kg", "value": "g" },
+              { "name": "k5", "value": "-1" },
+              { "name": "kj", "value": "d" },
+              { "name": "kx", "value": "r" },
+              { "name": "ku", "value": "1" },
+              { "name": "ko", "value": "1" },
+              { "name": "kv", "value": "1" },
+              { "name": "kaj", "value": "m" },
+              { "name": "kam", "value": "osm" },
+              { "name": "kav", "value": "1" },
+              { "name": "kc", "value": "1" },
+              { "name": "n", "value": "1" },
+              { "name": "kk", "value": "1" },
+              { "name": "kak", "value": "-1" },
+              { "name": "kax", "value": "-1" },
+              { "name": "kaq", "value": "-1" },
+              { "name": "kap", "value": "-1" },
+              { "name": "kao", "value": "-1" },
+              { "name": "kau", "value": "-1" },
+              { "name": "kw", "value": "s" },
+              { "name": "km", "value": "m" },
+              { "name": "kai", "value": "1" },
+              { "name": "k18", "value": "1" },
+              { "name": "type", "value": "list" }
             ],
             "searchTermParamName": "q"
           }

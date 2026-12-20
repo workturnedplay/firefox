@@ -18,6 +18,7 @@
 #include "mozilla/dom/Promise.h"
 #include "mozilla/glean/XpcomMetrics.h"
 #include "nsAppRunner.h"
+#include "nsPrintfCString.h"
 #include "prio.h"
 #include "prsystem.h"
 
@@ -1870,7 +1871,12 @@ void nsSystemInfo::SetupAndroidInfo(const AndroidSystemInfo& aInfo) {
 
 void nsSystemInfo::SetInt32Property(const nsAString& aPropertyName,
                                     const int32_t aValue) {
-  NS_WARNING_ASSERTION(aValue > 0, "Unable to read system value");
+  // Include the property name so a failed system-value lookup is identifiable.
+  NS_ConvertUTF16toUTF8 propertyName(aPropertyName);
+  NS_WARNING_ASSERTION(
+      aValue > 0,
+      nsPrintfCString("Unable to read system value '%s'", propertyName.get())
+          .get());
   if (aValue > 0) {
 #ifdef DEBUG
     nsresult rv =

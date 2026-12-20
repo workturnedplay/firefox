@@ -93,8 +93,10 @@ export class DefaultPrefs extends PreferencesBase {
       let value;
       if (IS_UNOFFICIAL_BUILD && "value_local_dev" in prefConfig) {
         value = prefConfig.value_local_dev;
+        console.log("setDefaultPref value_local_dev '" + pref + "'='" + value + "'");
       } else {
         value = prefConfig.value;
+        console.log("setDefaultPref '" + pref + "'='" + value + "'");
       }
 
       try {
@@ -102,6 +104,7 @@ export class DefaultPrefs extends PreferencesBase {
       } catch (ex) {
         // Potentially the user somehow set an unexpected value type, so we fail
         // to set a default of our expected type
+        console.log("failed to setDefaultPref '" + pref + "'='" + value + "'");
       }
     }
   }

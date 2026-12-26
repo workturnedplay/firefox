@@ -33,6 +33,9 @@ function getScopedLogger(prefix) {
 // GMP downloading, updating, and installation are disabled in this build.
 export const GMP_DOWNLOADS_ENABLED = false;
 
+// Loading and executing installed Gecko Media Plugins is also disabled.
+export const GMP_RUNTIME_ENABLED = false;
+
 // Keep the local-source list empty as an additional safeguard.
 const LOCAL_GMP_SOURCES = [];
 

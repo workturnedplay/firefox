@@ -6,7 +6,10 @@ import { XPCOMUtils } from "resource://gre/modules/XPCOMUtils.sys.mjs";
 
 import { AppConstants } from "resource://gre/modules/AppConstants.sys.mjs";
 
-import { GMP_DOWNLOADS_ENABLED } from "resource://gre/modules/GMPInstallManager.sys.mjs";
+import {
+  GMP_DOWNLOADS_ENABLED,
+  GMP_RUNTIME_ENABLED,
+} from "resource://gre/modules/GMPInstallManager.sys.mjs";
 
 const lazy = {};
 
@@ -917,7 +920,9 @@ var GMPProvider = {
   },
 };
 
-GMPProvider.addObserver();
+if (GMP_RUNTIME_ENABLED) {
+  GMPProvider.addObserver();
+}
 
 // For test use only.
 export const GMPTestUtils = {

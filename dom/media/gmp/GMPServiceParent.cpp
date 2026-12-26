@@ -505,11 +505,20 @@ GeckoMediaPluginServiceParent::EnsureInitialized() {
   return mInitPromise.Ensure(__func__);
 }
 
+namespace {
+constexpr bool kGMPRuntimeEnabled = false;
+}  // namespace
+
 RefPtr<GetGMPContentParentPromise>
 GeckoMediaPluginServiceParent::GetContentParent(
     GMPCrashHelper* aHelper, const NodeIdVariant& aNodeIdVariant,
     const nsACString& aAPI, const nsTArray<nsCString>& aTags) {
   AssertOnGMPThread();
+
+  if (!kGMPRuntimeEnabled) {
+    return GetGMPContentParentPromise::CreateAndReject(NS_ERROR_NOT_AVAILABLE,
+                                                       __func__);
+  }
 
   nsCOMPtr<nsISerialEventTarget> thread(GetGMPThread());
   if (!thread) {
@@ -646,6 +655,12 @@ void GeckoMediaPluginServiceParent::CrashPlugins() {
 
 RefPtr<GenericPromise> GeckoMediaPluginServiceParent::LoadFromEnvironment() {
   AssertOnGMPThread();
+
+  if (!kGMPRuntimeEnabled) {
+    // Do not scan MOZ_GMP_PATH or initialize Android's built-in ClearKey CDM.
+    return GenericPromise::CreateAndResolve(true, __func__);
+  }
+
   nsCOMPtr<nsISerialEventTarget> thread(GetGMPThread());
   if (!thread) {
     return GenericPromise::CreateAndReject(NS_ERROR_FAILURE, __func__);
@@ -966,6 +981,10 @@ GeckoMediaPluginServiceParent::TestTriggerMetrics() {
 
 RefPtr<GenericPromise> GeckoMediaPluginServiceParent::AsyncAddPluginDirectory(
     const nsAString& aDirectory) {
+  if (!kGMPRuntimeEnabled) {
+    return GenericPromise::CreateAndResolve(true, __func__);
+  }
+
   nsCOMPtr<nsISerialEventTarget> thread(GetGMPThread());
   if (!thread) {
     return GenericPromise::CreateAndReject(NS_ERROR_FAILURE, __func__);

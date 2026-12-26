@@ -2,6 +2,8 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+#include <stdio.h>
+
 #include "GetAddrInfo.h"
 #include "mozilla/Maybe.h"
 #include "mozilla/ScopeExit.h"
@@ -24,6 +26,15 @@
 #endif  // DNSQUERY_AVAILABLE
 
 namespace mozilla::net {
+  static const char* DNSRecordTypeName(uint16_t aType) {
+    if (aType == nsIDNSService::RESOLVE_TYPE_HTTPSSVC) {
+      return "HTTPS";
+    }
+    if (aType == nsIDNSService::RESOLVE_TYPE_SVCB) {
+      return "SVCB";
+    }
+    return "unknown";
+  }
 
 #define LOG(msg, ...) \
   MOZ_LOG(gGetAddrInfoLog, LogLevel::Debug, ("[DNS]: " msg, ##__VA_ARGS__))
@@ -95,6 +106,14 @@ nsresult ParseHTTPSRecordList(const DNS_RECORDA* aRecords,
           return rv;
         }
 
+        fprintf(stderr,
+                "[DNS] ANSWER native-windows host='%s' rr=%s "
+                "owner='%s' priority=%u target='%s'\n",
+                PromiseFlatCString(aHost).get(),
+                DNSRecordTypeName(aType), current->pName,
+                static_cast<unsigned>(parsed.mSvcFieldPriority),
+                parsed.mSvcDomainName.get());
+
         if (parsed.mSvcDomainName.IsEmpty() && parsed.mSvcFieldPriority == 0) {
           // For AliasMode SVCB RRs, a TargetName of "." indicates that the
           // service is not available or does not exist.
@@ -122,6 +141,11 @@ nsresult ParseHTTPSRecordList(const DNS_RECORDA* aRecords,
         cname = current->Data.Cname.pNameHost;
         cnameIsAlias = false;
         ToLowerCase(cname);
+        fprintf(stderr,
+                "[DNS] ALIAS native-windows host='%s' rr=%s "
+                "kind=CNAME target='%s'\n",
+                PromiseFlatCString(aHost).get(),
+                DNSRecordTypeName(aType), cname.get());
         aTTL = std::min<uint32_t>(aTTL, current->dwTtl);
         break;
       }
@@ -190,6 +214,11 @@ nsresult ResolveHTTPSRecordImpl(const nsACString& aHost,
     return NS_ERROR_UNKNOWN_HOST;
   }
 
+  const char* rrType = DNSRecordTypeName(aType);
+  fprintf(stderr,
+          "[DNS] BEGIN native-windows host='%s' rr=%s(%u)\n",
+          host.get(), rrType, static_cast<unsigned>(aType));
+
   TimeStamp startTime = TimeStamp::Now();
 
   DNS_STATUS status = DnsQuery_A(host.get(), aType, DNS_QUERY_STANDARD, nullptr,
@@ -202,6 +231,17 @@ nsresult ResolveHTTPSRecordImpl(const nsACString& aHost,
 
   if (status != ERROR_SUCCESS) {
     LOG("DnsQuery_A failed with error: %ld\n", status);
+
+    const char* resultName =
+        status == DNS_ERROR_RCODE_NAME_ERROR
+            ? "NXDOMAIN"
+            : status == DNS_INFO_NO_RECORDS ? "NODATA" : "resolver-error";
+
+    fprintf(stderr,
+            "[DNS] END native-windows host='%s' rr=%s "
+            "result=%s status=0x%08lX\n",
+            host.get(), rrType, resultName,
+            static_cast<unsigned long>(status));
     return NS_ERROR_UNKNOWN_HOST;
   }
 
@@ -212,8 +252,24 @@ nsresult ResolveHTTPSRecordImpl(const nsACString& aHost,
     CaptureResolverAddrs(*aResolverAddrs);
   }
 
-  return ParseHTTPSRecordList(result, host, aOriginHost, aResult, aTTL, aAlias,
-                              aType);
+  nsresult rv = ParseHTTPSRecordList(result, host, aOriginHost, aResult, aTTL,
+                                     aAlias, aType);
+
+  const char* resultName =
+      NS_FAILED(rv)
+          ? (rv == NS_ERROR_UNKNOWN_HOST ? "NOERROR-no-usable-record"
+                                         : "parse-error")
+          : !aAlias.mName.IsEmpty() && aResult.is<Nothing>()
+                ? "alias-discovered"
+                : aResult.is<TypeRecordHTTPSSVC>() ? "success"
+                                                   : "NOERROR-no-usable-record";
+
+  fprintf(stderr,
+          "[DNS] END native-windows host='%s' rr=%s "
+          "result=%s nsresult=0x%08X\n",
+          host.get(), rrType, resultName, static_cast<unsigned>(rv));
+
+  return rv;
 }
 
 void DNSThreadShutdown() {}

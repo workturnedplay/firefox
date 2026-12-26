@@ -5,6 +5,7 @@
 #include "TRR.h"
 
 #include <memory>
+#include <stdio.h>
 
 #include "DNS.h"
 #include "DNSUtils.h"
@@ -47,6 +48,26 @@
 
 namespace mozilla {
 namespace net {
+  static const char* TRRRecordTypeName(enum TrrType aType) {
+    switch (aType) {
+      case TRRTYPE_A:
+        return "A";
+      case TRRTYPE_AAAA:
+        return "AAAA";
+      case TRRTYPE_NS:
+        return "NS";
+      case TRRTYPE_CNAME:
+        return "CNAME";
+      case TRRTYPE_TXT:
+        return "TXT";
+      case TRRTYPE_SVCB:
+        return "SVCB";
+      case TRRTYPE_HTTPSSVC:
+        return "HTTPS";
+      default:
+        return "unknown";
+    }
+}
 
 NS_IMPL_ISUPPORTS_INHERITED(TRR, Runnable, nsIStreamListener, nsITimerCallback,
                             nsIRunnablePriority)
@@ -231,6 +252,10 @@ nsresult TRR::SendHTTPRequest() {
   }
 
   LOG(("TRR::SendHTTPRequest resolve %s type %u\n", mHost.get(), mType));
+  fprintf(stderr,
+          "[DNS] BEGIN trr host='%s' rr=%s(%u)\n",
+          mHost.get(), TRRRecordTypeName(mType),
+          static_cast<unsigned>(mType));
 
   nsAutoCString body;
   bool disableECS = StaticPrefs::network_trr_disable_ECS();
@@ -607,8 +632,40 @@ nsresult TRR::ReturnData(nsIChannel* aChannel) {
     }
   }
 
+  if (mType == TRRTYPE_A || mType == TRRTYPE_AAAA) {
+    nsAutoCString addresses;
+    for (const auto& address : mDNS.mAddresses) {
+      if (!addresses.IsEmpty()) {
+        addresses.AppendLiteral(", ");
+      }
+      addresses.Append(address.ToString());
+    }
+
+    fprintf(stderr,
+            "[DNS] END trr host='%s' rr=%s result=success "
+            "cname='%s' addresses=[%s]\n",
+            mHost.get(), TRRRecordTypeName(mType), mCname.get(),
+            addresses.get());
+  } else if (mResult.is<TypeRecordHTTPSSVC>()) {
+    const auto& records = mResult.as<TypeRecordHTTPSSVC>();
+    for (const auto& record : records) {
+      fprintf(stderr,
+              "[DNS] ANSWER trr host='%s' rr=%s "
+              "priority=%u target='%s'\n",
+              mHost.get(), TRRRecordTypeName(mType),
+              static_cast<unsigned>(record.mSvcFieldPriority),
+              record.mSvcDomainName.get());
+    }
+
+    fprintf(stderr,
+            "[DNS] END trr host='%s' rr=%s result=success records=%zu\n",
+            mHost.get(), TRRRecordTypeName(mType), records.Length());
+  } else {
+    fprintf(stderr, "[DNS] END trr host='%s' rr=%s result=success\n",
+            mHost.get(), TRRRecordTypeName(mType));
+  }
   if (mType != TRRTYPE_TXT && mType != TRRTYPE_SVCB &&
-      mType != TRRTYPE_HTTPSSVC) {
+    mType != TRRTYPE_HTTPSSVC) {
     // create and populate an AddrInfo instance to pass on
     RefPtr<AddrInfo> ai(new AddrInfo(mHost, ResolverType(), mType,
                                      nsTArray<NetAddr>(), mDNS.mTtl));
@@ -646,6 +703,13 @@ nsresult TRR::FailData(nsresult error) {
     return NS_ERROR_FAILURE;
   }
 
+  fprintf(stderr,
+        "[DNS] END trr host='%s' rr=%s result=failure "
+        "nsresult=0x%08X channel-status=0x%08X\n",
+        mHost.get(), TRRRecordTypeName(mType),
+        static_cast<unsigned>(error),
+        static_cast<unsigned>(mChannelStatus));
+
   // If we didn't record a reason until now, record a default one.
   RecordReason(TRRSkippedReason::TRR_FAILED);
 
@@ -672,6 +736,26 @@ nsresult TRR::FailData(nsresult error) {
 
 void TRR::HandleDecodeError(nsresult aStatusCode) {
   auto rcode = mPacket->GetRCode();
+
+  if (rcode.isOk()) {
+    const uint16_t code = rcode.unwrap();
+    const char* resultName =
+        code == 3
+            ? "NXDOMAIN"
+            : code != 0
+                ? "DNS-RCODE-error"
+                : (aStatusCode == NS_ERROR_UNKNOWN_HOST ||
+                   aStatusCode == NS_ERROR_DEFINITIVE_UNKNOWN_HOST)
+                      ? "NOERROR-no-usable-answer"
+                      : "NOERROR-decode-error";
+
+    fprintf(stderr,
+            "[DNS] RESPONSE trr host='%s' rr=%s "
+            "rcode=%u result=%s decode-status=0x%08X\n",
+            mHost.get(), TRRRecordTypeName(mType),
+            static_cast<unsigned>(code), resultName,
+            static_cast<unsigned>(aStatusCode));
+  }
   if (rcode.isOk() && rcode.unwrap() != 0) {
     if (rcode.unwrap() == 0x03) {
       RecordReason(TRRSkippedReason::TRR_NXDOMAIN);
@@ -757,6 +841,12 @@ nsresult TRR::FollowCname(nsIChannel* aChannel) {
 
   LOG(("TRR::On200Response CNAME %s => %s (%u)\n", mHost.get(), mCname.get(),
        mCnameLoop));
+  fprintf(stderr,
+          "[DNS] ALIAS trr host='%s' rr=%s kind=%s "
+          "target='%s' remaining-hops=%u\n",
+          mHost.get(), TRRRecordTypeName(mType),
+          aliasFollow ? "HTTPS-AliasMode" : "CNAME",
+          mCname.get(), mCnameLoop);
   RefPtr<TRR> trr =
       new TRR(mHostResolver, mRec, mCname, mType, mCnameLoop, mPB);
   trr->SetPurpose(mPurpose);

@@ -26,6 +26,7 @@
 #  include <unistd.h>
 #endif
 
+#include <stdio.h>
 #include <string.h>
 
 #include <algorithm>
@@ -99,23 +100,55 @@ static MOZ_ALWAYS_INLINE nsresult _CallDnsQuery_A_Windows(
     std::function<void(PDNS_RECORDA)> aCallback) {
   NS_ConvertASCIItoUTF16 name(aHost);
 
+  const nsAutoCString host(aHost);
   auto callDnsQuery_A = [&](uint16_t reqFamily) {
+    const char* rrType = reqFamily == DNS_TYPE_A ? "A" : "AAAA";
+
+    fprintf(stderr, "[DNS] BEGIN native-single-label host='%s' rr=%s(%u)\n",
+            host.get(), rrType, static_cast<unsigned>(reqFamily));
+
     PDNS_RECORDA dnsData = nullptr;
-    DNS_STATUS status = DnsQuery_A(PromiseFlatCString(aHost).get(), reqFamily,
-                                   aFlags, nullptr, &dnsData, nullptr);
-    if (status == DNS_INFO_NO_RECORDS || status == DNS_ERROR_RCODE_NAME_ERROR ||
-        !dnsData) {
+    DNS_STATUS status =
+        DnsQuery_A(host.get(), reqFamily, aFlags, nullptr, &dnsData, nullptr);
+
+    if (status == DNS_ERROR_RCODE_NAME_ERROR ||
+        status == DNS_INFO_NO_RECORDS) {
+      // Preserve the existing MOZ_LOG message and its severity.
       LOG("No DNS records found for %s. status=%lX. reqFamily = %X\n",
-          PromiseFlatCString(aHost).get(), status, reqFamily);
+          host.get(), status, reqFamily);
+      fprintf(stderr,
+              "[DNS] END native-single-label host='%s' rr=%s "
+              "result=%s status=0x%08lX\n",
+              host.get(), rrType,
+              status == DNS_ERROR_RCODE_NAME_ERROR ? "NXDOMAIN" : "NODATA",
+              static_cast<unsigned long>(status));
       return NS_ERROR_FAILURE;
-    } else if (status != NOERROR) {
+    }
+
+    if (status != NOERROR) {
+      // Keep the existing warning-level MOZ_LOG unchanged.
       LOG_WARNING("DnsQuery_A failed with status %lX.\n", status);
+      fprintf(stderr,
+              "[DNS] END native-single-label host='%s' rr=%s "
+              "result=resolver-error status=0x%08lX\n",
+              host.get(), rrType, static_cast<unsigned long>(status));
       return NS_ERROR_UNEXPECTED;
     }
 
+    if (!dnsData) {
+      LOG("No DNS records found for %s. status=%lX. reqFamily = %X\n",
+          host.get(), status, reqFamily);
+      fprintf(stderr,
+              "[DNS] END native-single-label host='%s' rr=%s "
+              "result=NODATA status=0x%08lX (empty record list)\n",
+              host.get(), rrType, static_cast<unsigned long>(status));
+      return NS_ERROR_FAILURE;
+    }
+
+    uint32_t answerCount = 0;
     for (PDNS_RECORDA curRecord = dnsData; curRecord;
          curRecord = curRecord->pNext) {
-      // Only records in the answer section are important
+      // Only records in the answer section are important.
       if (curRecord->Flags.S.Section != DnsSectionAnswer) {
         continue;
       }
@@ -123,10 +156,17 @@ static MOZ_ALWAYS_INLINE nsresult _CallDnsQuery_A_Windows(
         continue;
       }
 
+      ++answerCount;
       aCallback(curRecord);
     }
 
     DnsFree(dnsData, DNS_FREE_TYPE::DnsFreeRecordList);
+
+    fprintf(stderr,
+            "[DNS] END native-single-label host='%s' rr=%s "
+            "result=NOERROR matching-records=%u\n",
+            host.get(), rrType, answerCount);
+
     return NS_OK;
   };
 
@@ -202,22 +242,46 @@ _DNSQuery_A_SingleLabel(const nsACString& aCanonHost, uint16_t aAddressFamily,
 
   nsPromiseFlatCString canonHost(aCanonHost);
   _CallDnsQuery_A_Windows(
-      canonHost, aAddressFamily, flags, [&](PDNS_RECORDA curRecord) {
-        MOZ_DIAGNOSTIC_ASSERT(curRecord->wType == DNS_TYPE_A ||
-                              curRecord->wType == DNS_TYPE_AAAA);
-        if (setCanonName) {
-          canonName.Assign(curRecord->pName);
-        }
-        NetAddr addr{};
-        addr.inet.family = AF_INET;
-        addr.inet.ip = curRecord->Data.A.IpAddress;
-        addresses.AppendElement(addr);
-      });
+     canonHost, aAddressFamily, flags, [&](PDNS_RECORDA curRecord) {
+       MOZ_DIAGNOSTIC_ASSERT(curRecord->wType == DNS_TYPE_A ||
+                             curRecord->wType == DNS_TYPE_AAAA);
+       if (setCanonName) {
+         canonName.Assign(curRecord->pName);
+       }
 
-  LOG("Query for: %s has %zu results", canonHost.get(), addresses.Length());
-  if (addresses.IsEmpty()) {
-    return NS_ERROR_UNKNOWN_HOST;
-  }
+       NetAddr addr{};
+       if (curRecord->wType == DNS_TYPE_A) {
+         addr.inet.family = AF_INET;
+         addr.inet.ip = curRecord->Data.A.IpAddress;
+       } else {
+         addr.inet6.family = AF_INET6;
+         memcpy(addr.inet6.ip.u8, &curRecord->Data.AAAA.Ip6Address,
+                sizeof(addr.inet6.ip.u8));
+       }
+       addresses.AppendElement(addr);
+       const char* rrType =
+           curRecord->wType == DNS_TYPE_A ? "A" : "AAAA";
+       const nsCString addressText = addr.ToString();
+       fprintf(stderr,
+               "[DNS] ANSWER native-single-label host='%s' rr=%s "
+               "owner='%s' address='%s' ttl=%lu\n",
+               canonHost.get(), rrType,
+               curRecord->pName ? curRecord->pName : "",
+               addressText.get(),
+               static_cast<unsigned long>(curRecord->dwTtl));
+     });
+
+   LOG("Query for: %s has %zu results", canonHost.get(), addresses.Length());
+   if (addresses.IsEmpty()) {
+     LOG_WARNING("No usable DNS records found for single-label hostname %s "
+                 "(address family=%u).",
+                 canonHost.get(), static_cast<unsigned>(aAddressFamily));
+     fprintf(stderr,
+             "[DNS] Failed to resolve single-label hostname '%s' "
+             "(requested address family=%u; no usable address records)\n",
+             canonHost.get(), static_cast<unsigned>(aAddressFamily));
+     return NS_ERROR_UNKNOWN_HOST;
+   }
   RefPtr<AddrInfo> ai(new AddrInfo(
       canonHost, canonName, DNSResolverType::Native, 0, std::move(addresses)));
   ai.forget(aAddrInfo);
@@ -327,6 +391,23 @@ _GetAddrInfo_Portable(const nsACString& aCanonHost, uint16_t aAddressFamily,
   MOZ_ASSERT(!aCanonHost.IsEmpty());
   MOZ_ASSERT(aAddrInfo);
 
+  const uint16_t requestedAddressFamily = aAddressFamily;
+  const nsAutoCString host(aCanonHost);
+
+  auto familyName = [](uint16_t family) -> const char* {
+    switch (family) {
+      case PR_AF_INET:
+        return "A/IPv4";
+      case PR_AF_INET6:
+        return "AAAA/IPv6";
+      case PR_AF_UNSPEC:
+        return "A+AAAA/AF_UNSPEC";
+      default:
+        return "unknown";
+    }
+  };
+
+
   // We accept the same aFlags that nsHostResolver::ResolveHost accepts, but we
   // need to translate the aFlags into a form that PR_GetAddrInfoByName
   // accepts.
@@ -379,12 +460,30 @@ _GetAddrInfo_Portable(const nsACString& aCanonHost, uint16_t aAddressFamily,
 
   LOG("Resolving %s using PR_GetAddrInfoByName",
       PromiseFlatCString(aCanonHost).get());
+
+  fprintf(stderr,
+          "[DNS] BEGIN native-getaddrinfo host='%s' "
+          "requested-family=%s resolver-family=%s\n",
+          host.get(), familyName(requestedAddressFamily),
+          familyName(aAddressFamily));
+
   PRAddrInfo* prai = PR_GetAddrInfoByName(PromiseFlatCString(aCanonHost).get(),
                                           aAddressFamily, prFlags);
 
   if (!prai) {
+    const PRInt32 prError = PR_GetError();
+    const PRInt32 osError = PR_GetOSError();
+
+    // Preserve the original MOZ_LOG message and its severity.
     LOG("PR_GetAddrInfoByName returned null PR_GetError:%d PR_GetOSErrpr:%d",
-        PR_GetError(), PR_GetOSError());
+        prError, osError);
+
+    fprintf(stderr,
+            "[DNS] END native-getaddrinfo host='%s' "
+            "requested-family=%s resolver-family=%s "
+            "result=resolver-error PR_GetError=%d PR_GetOSError=%d\n",
+            host.get(), familyName(requestedAddressFamily),
+            familyName(aAddressFamily), prError, osError);
     return NS_ERROR_UNKNOWN_HOST;
   }
 
@@ -399,9 +498,33 @@ _GetAddrInfo_Portable(const nsACString& aCanonHost, uint16_t aAddressFamily,
                                    filterNameCollision, canonName));
   PR_FreeAddrInfo(prai);
   if (ai->Addresses().IsEmpty()) {
+    // Preserve the original MOZ_LOG message and its severity.
     LOG("PR_GetAddrInfoByName returned empty address list");
+
+    fprintf(stderr,
+            "[DNS] END native-getaddrinfo host='%s' "
+            "requested-family=%s resolver-family=%s "
+            "result=empty-after-filtering\n",
+            host.get(), familyName(requestedAddressFamily),
+            familyName(aAddressFamily));
     return NS_ERROR_UNKNOWN_HOST;
   }
+
+    nsAutoCString resolvedAddresses;
+  for (const auto& address : ai->Addresses()) {
+    if (!resolvedAddresses.IsEmpty()) {
+      resolvedAddresses.AppendLiteral(", ");
+    }
+    resolvedAddresses.Append(address.ToString());
+  }
+
+  fprintf(stderr,
+          "[DNS] END native-getaddrinfo host='%s' "
+          "requested-family=%s resolver-family=%s "
+          "result=success canonical='%s' addresses=[%s]\n",
+          host.get(), familyName(requestedAddressFamily),
+          familyName(aAddressFamily), ai->CanonicalHostname().get(),
+          resolvedAddresses.get());
 
   ai.forget(aAddrInfo);
 
@@ -714,6 +837,16 @@ nsresult ResolveHTTPSRecord(const nsACString& aHost,
         (alias.mFromAliasMode || !aliasTarget.IsEmpty())) {
       LOG("ResolveHTTPSRecord following alias %s => %s", host.get(),
           alias.mName.get());
+
+      fprintf(stderr,
+              "[DNS] ALIAS native host='%s' rr=%s target='%s' "
+              "kind=%s hop=%u\n",
+              host.get(),
+              aType == nsIDNSService::RESOLVE_TYPE_HTTPSSVC ? "HTTPS" : "SVCB",
+              alias.mName.get(),
+              alias.mFromAliasMode ? "HTTPS-AliasMode" : "CNAME",
+              i + 1);
+
       aliasTarget = alias.mName;
       host = std::move(alias.mName);
       continue;

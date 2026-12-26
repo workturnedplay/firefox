@@ -43,14 +43,16 @@ add_task(async function test_init() {
   Assert.ok(!feed.loaded);
 
   await feed.onAction({ type: actionTypes.INIT });
-  Assert.ok(feed.loaded);
-  Assert.ok(feed.isEnabled());
+  Assert.ok(!feed.loaded);
+  Assert.ok(!feed.isEnabled());
+  await feed.init();
+  Assert.ok(!feed.loaded);
 
   await feed.onAction({ type: actionTypes.UNINIT });
   Assert.ok(!feed.loaded);
 });
 
-add_task(async function test_events_when_enabled() {
+add_task(async function test_events_when_disabled() {
   const feed = new NewTabAttributionFeed();
   feed.store = {
     getState() {
@@ -74,7 +76,7 @@ add_task(async function test_events_when_enabled() {
   };
 
   await feed.onAction({ type: actionTypes.INIT });
-  Assert.ok(feed.loaded);
+  Assert.ok(!feed.loaded);
 
   const onAttributionEvent = sinon
     .stub(newTabAttributionService, "onAttributionEvent")
@@ -88,8 +90,7 @@ add_task(async function test_events_when_enabled() {
     type: actionTypes.TOP_SITES_SPONSORED_IMPRESSION_STATS,
     data: { type: "impression", attribution },
   });
-  Assert.equal(onAttributionEvent.callCount, 1);
-  Assert.deepEqual(onAttributionEvent.firstCall.args, ["view", attribution]);
+  Assert.equal(onAttributionEvent.callCount, 0);
 
   // Top Sites click
   await feed.onAction({
@@ -97,16 +98,14 @@ add_task(async function test_events_when_enabled() {
     data: { type: "click", attribution },
   });
 
-  Assert.equal(onAttributionEvent.callCount, 2);
-  Assert.deepEqual(onAttributionEvent.secondCall.args, ["click", attribution]);
+  Assert.equal(onAttributionEvent.callCount, 0);
 
   // DS impression
   await feed.onAction({
     type: actionTypes.DISCOVERY_STREAM_IMPRESSION_STATS,
     data: { tiles: [{ attribution }] },
   });
-  Assert.equal(onAttributionEvent.callCount, 3);
-  Assert.deepEqual(onAttributionEvent.thirdCall.args, ["view", attribution]);
+  Assert.equal(onAttributionEvent.callCount, 0);
 
   // DS click event
   await feed.onAction({
@@ -114,8 +113,7 @@ add_task(async function test_events_when_enabled() {
     data: { value: { attribution } },
   });
 
-  Assert.equal(onAttributionEvent.callCount, 4);
-  Assert.deepEqual(onAttributionEvent.lastCall.args, ["click", attribution]);
+  Assert.equal(onAttributionEvent.callCount, 0);
 
   // History cleared
   await feed.onAction({ type: actionTypes.PLACES_HISTORY_CLEARED });
@@ -151,13 +149,23 @@ add_task(async function test_pref_changed_trigger_init() {
   await feed.onAction({ type: actionTypes.INIT });
   Assert.ok(!feed.loaded);
 
-  // need both to trigger the PREF_CHANGED action and change the value of the pref in the store.
+  // A Trainhop override must not enable attribution.
+  feed.store.state.Prefs.values.trainhopConfig.attribution.enabled = true;
+  await feed.onAction({
+    type: actionTypes.PREF_CHANGED,
+    data: { name: "trainhopConfig", value: {} },
+  });
+
+  Assert.ok(!feed.isEnabled());
+  Assert.ok(!feed.loaded);
+
+  // The normal preference must not enable attribution either.
   feed.store.state.Prefs.values["discoverystream.attribution.enabled"] = true;
   await feed.onAction({
     type: actionTypes.PREF_CHANGED,
     data: { name: "discoverystream.attribution.enabled", value: true },
   });
-  Assert.ok(feed.isEnabled());
 
-  Assert.ok(feed.loaded);
+  Assert.ok(!feed.isEnabled());
+  Assert.ok(!feed.loaded);
 });

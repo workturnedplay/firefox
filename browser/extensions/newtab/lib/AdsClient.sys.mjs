@@ -28,7 +28,6 @@ ChromeUtils.defineESModuleGetters(lazy, {
 });
 
 // Short pref names pulled from a store's `Prefs.values`
-const PREF_ADSCLIENT_ENABLED = "unifiedAds.adsClient.enabled";
 const PREF_BLOCKED_LIST = "unifiedAds.blockedAds";
 
 // Full pref names pulled from `Services.prefs`
@@ -83,14 +82,12 @@ export class _AdsClient {
   }
 
   /**
-   * @param {object} prefValues The New Tab store's Prefs.values.
+   * Sponsored ads are disabled in this build.
+   *
    * @returns {boolean}
    */
-  isEnabled(prefValues) {
-    return Boolean(
-      prefValues?.trainhopConfig?.adsClient?.enabled ||
-      prefValues?.[PREF_ADSCLIENT_ENABLED]
-    );
+  isEnabled() {
+    return false;
   }
 
   /**

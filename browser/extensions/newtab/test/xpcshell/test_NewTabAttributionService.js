@@ -58,6 +58,13 @@ class MockDAPSender {
   }
 }
 
+function createAttributionServiceForTest(options = {}) {
+  return new NewTabAttributionServiceClass({
+    ...options,
+    enableForTesting: true,
+  });
+}
+
 class MockServer {
   constructor() {
     this.receivedReports = [];
@@ -169,7 +176,7 @@ registerCleanupFunction(() => {
 
 add_task(async function testSuccessfulConversion() {
   const mockSender = new MockDAPSender();
-  const privateAttribution = new NewTabAttributionServiceClass({
+  const privateAttribution = createAttributionServiceForTest({
     dapSender: mockSender,
   });
 
@@ -212,9 +219,42 @@ add_task(async function testSuccessfulConversion() {
   Assert.equal(mockSender.receivedMeasurements.length, 0);
 });
 
+add_task(async function testAttributionDisabledByDefault() {
+  const mockSender = new MockDAPSender();
+  const dateProvider = {
+    now: sinon.stub().returns(Date.now()),
+  };
+  const attribution = new NewTabAttributionServiceClass({
+    dapSender: mockSender,
+    dateProvider,
+  });
+
+  await attribution.onAttributionEvent("view", {
+    partner_id: "disabled-partner",
+    index: 1,
+  });
+
+  await attribution.onAttributionConversion(
+    "disabled-partner",
+    LOOKBACK_DAYS,
+    "view"
+  );
+
+  Assert.equal(
+    dateProvider.now.callCount,
+    0,
+    "Disabled attribution must return before accessing its date provider"
+  );
+  Assert.equal(
+    mockSender.receivedMeasurements.length,
+    0,
+    "Disabled attribution must not submit DAP measurements"
+  );
+});
+
 add_task(async function testZeroIndex() {
   const mockSender = new MockDAPSender();
-  const privateAttribution = new NewTabAttributionServiceClass({
+  const privateAttribution = createAttributionServiceForTest({
     dapSender: mockSender,
   });
 
@@ -239,7 +279,7 @@ add_task(async function testZeroIndex() {
 
 add_task(async function testConversionWithoutImpression() {
   const mockSender = new MockDAPSender();
-  const privateAttribution = new NewTabAttributionServiceClass({
+  const privateAttribution = createAttributionServiceForTest({
     dapSender: mockSender,
   });
 
@@ -267,7 +307,7 @@ add_task(async function testConversionWithoutImpression() {
 
 add_task(async function testConversionWithInvalidLookbackDays() {
   const mockSender = new MockDAPSender();
-  const privateAttribution = new NewTabAttributionServiceClass({
+  const privateAttribution = createAttributionServiceForTest({
     dapSender: mockSender,
   });
 
@@ -291,7 +331,7 @@ add_task(async function testConversionWithInvalidLookbackDays() {
 add_task(async function testSelectionByLastView() {
   const mockSender = new MockDAPSender();
   const mockDateProvider = new MockDateProvider();
-  const privateAttribution = new NewTabAttributionServiceClass({
+  const privateAttribution = createAttributionServiceForTest({
     dapSender: mockSender,
     dateProvider: mockDateProvider,
   });
@@ -340,7 +380,7 @@ add_task(async function testSelectionByLastView() {
 add_task(async function testSelectionByLastClick() {
   const mockSender = new MockDAPSender();
   const mockDateProvider = new MockDateProvider();
-  const privateAttribution = new NewTabAttributionServiceClass({
+  const privateAttribution = createAttributionServiceForTest({
     dapSender: mockSender,
     dateProvider: mockDateProvider,
   });
@@ -389,7 +429,7 @@ add_task(async function testSelectionByLastClick() {
 add_task(async function testSelectionByLastTouch() {
   const mockSender = new MockDAPSender();
   const mockDateProvider = new MockDateProvider();
-  const privateAttribution = new NewTabAttributionServiceClass({
+  const privateAttribution = createAttributionServiceForTest({
     dapSender: mockSender,
     dateProvider: mockDateProvider,
   });
@@ -428,7 +468,7 @@ add_task(async function testSelectionByLastTouch() {
 add_task(async function testSelectionByPartnerId() {
   const mockSender = new MockDAPSender();
   const mockDateProvider = new MockDateProvider();
-  const privateAttribution = new NewTabAttributionServiceClass({
+  const privateAttribution = createAttributionServiceForTest({
     dapSender: mockSender,
     dateProvider: mockDateProvider,
   });
@@ -468,7 +508,7 @@ add_task(async function testSelectionByPartnerId() {
 add_task(async function testExpiredImpressions() {
   const mockSender = new MockDAPSender();
   const mockDateProvider = new MockDateProvider();
-  const privateAttribution = new NewTabAttributionServiceClass({
+  const privateAttribution = createAttributionServiceForTest({
     dapSender: mockSender,
     dateProvider: mockDateProvider,
   });
@@ -499,7 +539,7 @@ add_task(async function testExpiredImpressions() {
 
 add_task(async function testConversionBudget() {
   const mockSender = new MockDAPSender();
-  const privateAttribution = new NewTabAttributionServiceClass({
+  const privateAttribution = createAttributionServiceForTest({
     dapSender: mockSender,
   });
 
@@ -539,7 +579,7 @@ add_task(async function testConversionBudget() {
 
 add_task(async function testHistogramSize() {
   const mockSender = new MockDAPSender();
-  const privateAttribution = new NewTabAttributionServiceClass({
+  const privateAttribution = createAttributionServiceForTest({
     dapSender: mockSender,
   });
 
@@ -572,7 +612,7 @@ add_task(async function testWithRealDAPSender() {
   const mockServer = new MockServer();
   mockServer.start();
 
-  const privateAttribution = new NewTabAttributionServiceClass();
+  const privateAttribution = createAttributionServiceForTest();
 
   const partnerIdentifier = "partner_identifier_real_dap";
   const index = 1;

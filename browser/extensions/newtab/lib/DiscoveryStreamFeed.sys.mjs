@@ -97,7 +97,7 @@ const TOPIC_SELECTION_DISPLAY_TIMEOUT =
 // Decommissioned, and no longer in the `discoverystream.endpoints` allowlist,
 // so fetchFromEndpoint rejects it. It only remains because loadLayout keys the
 // spocs placement update off a truthy layout spocs URL.
-const SPOCS_URL = "https://spocs.getpocket.com/spocs";
+const SPOCS_URL = "https://spocs.getpocket.com.blocked.invalid/spocs";
 const PREF_CONFIG = "discoverystream.config";
 const PREF_ENDPOINTS = "discoverystream.endpoints";
 // const PREF_LAYOUT_EXPERIMENT_A = "newtabLayouts.variant-a";
@@ -175,7 +175,7 @@ const PREF_SECTIONS_ORDERING = "discoverystream.sections.ordering";
 // Comma-separated section ranks that may carry an ad; "" uses the hard-coded set.
 const PREF_SECTIONS_AD_ALLOWED_RANKS =
   "discoverystream.sections.adAllowedRanks";
-const DISCOVERY_STREAM_ENABLED = true;
+const DISCOVERY_STREAM_ENABLED = false;
 
 let getHardcodedLayout;
 
@@ -332,21 +332,13 @@ export class DiscoveryStreamFeed {
   }
 
   get showSponsoredStories() {
-    // Combine user-set sponsored opt-out with Mozilla-set config
-    return (
-      this.store.getState().Prefs.values[PREF_SHOW_SPONSORED] &&
-      this.store.getState().Prefs.values[PREF_SYSTEM_SHOW_SPONSORED]
-    );
+    // Sponsored stories are disabled in this build.
+    return false;
   }
 
   get showStories() {
-    // Combine user-set stories opt-out with Mozilla-set config
-    const prefs = this.store.getState().Prefs.values;
-    return (
-      prefs[PREF_SYSTEM_TOPSTORIES] &&
-      (prefs[PREF_USER_TOPSTORIES] ||
-        isSpaceOverridden(SPACE_IDS.STORIES, prefs))
-    );
+    // Pocket stories and recommendations are disabled in this build.
+    return false;
   }
 
   // The selected sections-ordering key. "" means the RS ordering is off and
@@ -1467,7 +1459,8 @@ export class DiscoveryStreamFeed {
     const adsFeedEnabled =
       this.store.getState().Prefs.values[PREF_UNIFIED_ADS_ADSFEED_ENABLED];
 
-    let spocsState = cachedData.spocs;
+    // Do not restore cached sponsored stories when the feature is disabled.
+    let spocsState = this.showSponsoredStories ? cachedData.spocs : undefined;
     let placements = this.getPlacements();
     let unifiedAdsPlacements = [];
 
@@ -1920,6 +1913,10 @@ export class DiscoveryStreamFeed {
   }
 
   async retryFeed(feed) {
+    if (!this.showStories) {
+      return;
+    }
+
     const { url } = feed;
     const newFeed = await this.getComponentFeed(url);
     this.store.dispatch(

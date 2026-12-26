@@ -634,7 +634,10 @@ export class ContileIntegration {
 
   // eslint-disable-next-line max-statements
   async _fetchSites() {
+    // Sponsored Top Sites are disabled in this build.
+    const sponsoredTilesDisabled = true;
     if (
+      sponsoredTilesDisabled ||
       !lazy.NimbusFeatures.newtab.getVariable(
         NIMBUS_VARIABLE_CONTILE_ENABLED
       ) ||

@@ -38,34 +38,15 @@ export class NewTabAttributionFeed {
   }
 
   isEnabled() {
-    const { values } = this.store.getState().Prefs;
-    const systemPref = values[PREF_SYSTEM_ATTRIBUTION];
-    const experimentVariable = values.trainhopConfig?.attribution?.enabled;
-
-    // Check all shortcuts prefs
-    const tilesEnabled =
-      values[PREF_FEED_TOPSITES] && values[PREF_SYSTEM_TOPSITES];
-
-    // Check all sponsored shortcuts prefs
-    const sponsoredTilesEnabled = values[PREF_SHOW_SPONSORED_TOPSITES];
-
-    // Check all stories prefs
-    const storiesEnabled =
-      values[PREF_FEED_SECTION_TOPSTORIES] && values[PREF_SYSTEM_TOPSTORIES];
-
-    // Check all sponsored stories prefs
-    const sponsoredStoriesEnabled =
-      values[PREF_SYSTEM_SHOW_SPONSORED] && values[PREF_SHOW_SPONSORED];
-
-    // Confirm at least one ads section (tiles, spocs) are enabled to allow attribution
-    return (
-      (systemPref || experimentVariable) &&
-      ((tilesEnabled && sponsoredTilesEnabled) ||
-        (storiesEnabled && sponsoredStoriesEnabled))
-    );
+    // New Tab attribution is disabled in this build.
+    return false;
   }
 
   async init() {
+    if (!this.isEnabled()) {
+      return;
+    }
+
     this.loaded = true;
     lazy.NewTabActorRegistry.registerAttributionActor();
   }

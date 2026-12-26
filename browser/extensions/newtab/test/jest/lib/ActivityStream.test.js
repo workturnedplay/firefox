@@ -245,13 +245,11 @@ describe("ActivityStream", () => {
       const feed = as.feeds.get("feeds.places")();
       expect(feed).toBeTruthy();
     });
-    it("should create a TopSites feed", () => {
-      const feed = as.feeds.get("feeds.system.topsites")();
-      expect(feed).toBeTruthy();
+    it("should not register a TopSites feed factory", () => {
+      expect(as.feeds.has("feeds.system.topsites")).toBe(false);
     });
-    it("should create a Telemetry feed", () => {
-      const feed = as.feeds.get("feeds.telemetry")();
-      expect(feed).toBeTruthy();
+    it("should not register a Telemetry feed factory", () => {
+      expect(as.feeds.has("feeds.telemetry")).toBe(false);
     });
     it("should create a Prefs feed", () => {
       const feed = as.feeds.get("feeds.prefs")();
@@ -273,13 +271,17 @@ describe("ActivityStream", () => {
       const feed = as.feeds.get("feeds.systemtick")();
       expect(feed).toBeTruthy();
     });
-    it("should create a Favicon feed", () => {
-      const feed = as.feeds.get("feeds.favicon")();
-      expect(feed).toBeTruthy();
+    it("should retain the NewTabAttributionFeed factory for history cleanup", () => {
+      expect(as.feeds.has("feeds.newtabattributionfeed")).toBe(true);
     });
-    it("should create a DiscoveryStreamFeed feed", () => {
-      const feed = as.feeds.get("feeds.discoverystreamfeed")();
-      expect(feed).toBeTruthy();
+    it("should not register a Favicon feed factory", () => {
+      expect(as.feeds.has("feeds.favicon")).toBe(false);
+    });
+    it("should not register a DiscoveryStreamFeed factory", () => {
+      expect(as.feeds.has("feeds.discoverystreamfeed")).toBe(false);
+    });
+    it("should not register an AdsFeed factory", () => {
+      expect(as.feeds.has("feeds.adsfeed")).toBe(false);
     });
   });
   describe("_migratePref", () => {

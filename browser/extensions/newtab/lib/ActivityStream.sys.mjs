@@ -82,7 +82,6 @@ import {
   actionCreators as ac,
   actionTypes as at,
 } from "resource://newtab/common/Actions.mjs";
-import { RegionLocaleMap } from "moz-src:///toolkit/modules/RegionLocaleMap.sys.mjs";
 import { WIDGET_REGISTRY } from "resource://newtab/common/WidgetsRegistry.mjs";
 
 const REGION_INFERRED_PERSONALIZATION_CONFIG =
@@ -108,59 +107,7 @@ const LOCALE_TOPIC_LABEL_CONFIG =
   "browser.newtabpage.activity-stream.discoverystream.topicLabels.locale-topic-label-config";
 const REGION_BASIC_CONFIG =
   "browser.newtabpage.activity-stream.discoverystream.region-basic-config";
-const STORIES_REGION_LOCALE_CONFIG =
-  "browser.newtabpage.activity-stream.discoverystream.stories-region-locale-config";
 
-// Region / locale pairs that get stories, as [region, localePatterns] entries;
-// see RegionLocaleMap for the format. Shipped default, overridden by the
-// stories-region-locale-config pref or a newtabTrainhop storiesRegionLocale
-// payload.
-/** @type {RegionLocaleEntries} */
-const STORIES_REGION_LOCALE_DEFAULT = [
-  // Nightly also gets a global English feed, standing in for the reach
-  // locale-list-config used to provide until one is configured remotely.
-  ...(AppConstants.NIGHTLY_BUILD
-    ? /** @type {RegionLocaleEntries} */ ([["*", ["en-*"]]])
-    : []),
-  ["US", ["en-*"]],
-  ["CA", ["en-*"]],
-  ["GB", ["en-*"]],
-  ["IE", ["en-*"]],
-  ["IN", ["en-*"]],
-  ["DE", ["de"]],
-  ["AT", ["de"]],
-  ["CH", ["de"]],
-  ["BE", ["de", "fr"]],
-  ["FR", ["fr"]],
-  ["IT", ["it"]],
-  ["ES", ["es-ES"]],
-];
-
-// Locale pairings for the legacy region-stories-config path, still used by
-// launched experiments and by profiles that set the pref by hand. Remove once
-// the shipped config covers the languages this unlocks.
-const LEGACY_REGION_STORIES_LOCALES = {
-  US: ["en-CA", "en-GB", "en-US"],
-  CA: ["en-CA", "en-GB", "en-US"],
-  GB: ["en-CA", "en-GB", "en-US"],
-  AU: ["en-CA", "en-GB", "en-US"],
-  NZ: ["en-CA", "en-GB", "en-US"],
-  IN: ["en-CA", "en-GB", "en-US"],
-  IE: ["en-CA", "en-GB", "en-US"],
-  ZA: ["en-CA", "en-GB", "en-US"],
-  CH: ["de"],
-  BE: ["de", "fr"],
-  DE: ["de"],
-  AT: ["de"],
-  IT: ["it"],
-  FR: ["fr"],
-  ES: ["es-ES"],
-  PL: ["pl"],
-  JP: ["ja", "ja-JP-mac"],
-  NL: ["nl"],
-  PT: ["pt-PT"],
-  BR: ["pt-BR"],
-};
 
 const REGION_CONTEXTUAL_AD_CONFIG =
   "browser.newtabpage.activity-stream.discoverystream.sections.contextualAds.region-config";
@@ -278,90 +225,11 @@ export function useContextualAds({ geo, locale }) {
   );
 }
 
-/**
- * Whether the legacy region-stories-config path covers a region and locale.
- * OR-ed with the new pairs, so it can only add. The pref has no default, so
- * this only fires for a launched experiment setting regionStoriesConfig, or a
- * profile that set the pref by hand.
- *
- * @param {string} geo - region code
- * @param {string} locale - BCP 47 language tag
- * @returns {boolean}
- */
-function matchesLegacyRegionStoriesConfig(geo, locale) {
-  const regions =
-    lazy.NimbusFeatures.pocketNewtab.getVariable("regionStoriesConfig") || "";
-  return (
-    csvHasValue(regions, geo) &&
-    !!LEGACY_REGION_STORIES_LOCALES[geo]?.includes(locale)
-  );
-}
 
-/**
- * The storiesRegionLocale payload from the newtabTrainhop feature.
- *
- * trainhopConfig isn't ready yet: PrefsFeed computes it, and feeds are built
- * after this pref resolves. So this reads the payload directly.
- *
- * @returns {?object} The payload, or null when nothing sets it.
- */
-function getStoriesTrainhopPayload() {
-  const enrollments =
-    lazy.NimbusFeatures.newtabTrainhop.getAllEnrollments() || [];
-  let payload = null;
-  let fromRollout = true;
-  for (const enrollment of enrollments) {
-    const value = enrollment?.value;
-    const items =
-      value?.type === "multi-payload" && Array.isArray(value.payload)
-        ? value.payload
-        : [value];
-    for (const item of items) {
-      // newtabTrainhop allows co-enrollment, so several enrollments may carry a
-      // storiesRegionLocale payload; an experiment wins over a rollout, matching
-      // PrefsFeed.
-      if (
-        item?.type === "storiesRegionLocale" &&
-        item.payload &&
-        (payload === null || (fromRollout && !enrollment.meta?.isRollout))
-      ) {
-        payload = item.payload;
-        fromRollout = !!enrollment.meta?.isRollout;
-      }
-    }
-  }
-  return payload;
-}
 
-/**
- * Whether a region and locale get stories: a newtabTrainhop payload if one is
- * set, else the stories-region-locale-config pref, else
- * STORIES_REGION_LOCALE_DEFAULT.
- *
- * @param {string} geo - region code
- * @param {string} locale - BCP 47 language tag
- * @returns {boolean}
- */
-function storiesRegionLocaleMatches(geo, locale) {
-  // A trainhop payload holds the entries themselves, since Nimbus parses it.
-  const entries = getStoriesTrainhopPayload()?.config;
-  if (Array.isArray(entries)) {
-    return new RegionLocaleMap(entries).matches(geo, locale);
-  }
-  // Read the pref directly, not through a pocketNewtab variable: a Nimbus
-  // variable is absent on hosts whose FeatureManifest predates it.
-  const json = Services.prefs.getStringPref(STORIES_REGION_LOCALE_CONFIG, null);
-  return RegionLocaleMap.fromJSON(json, {
-    fallback: STORIES_REGION_LOCALE_DEFAULT,
-  }).matches(geo, locale);
-}
-
-// Determine if spocs should be shown for a geo/locale
-function showSpocs({ geo }) {
-  const spocsGeoString =
-    lazy.NimbusFeatures.pocketNewtab.getVariable("regionSpocsConfig") || "";
-  const spocsGeo = spocsGeoString.split(",").map(s => s.trim());
-  return spocsGeo.includes(geo);
+// Sponsored content is disabled in this build.
+function showSpocs() {
+  return false;
 }
 
 function showWeather({ geo }) {
@@ -691,7 +559,7 @@ const PREFS_ENTRIES = [
     "showSponsored",
     {
       title: "User pref for sponsored Pocket content",
-      value: true,
+      value: false,
     },
   ],
   [
@@ -706,7 +574,7 @@ const PREFS_ENTRIES = [
     "showSponsoredTopSites",
     {
       title: "Show sponsored top sites",
-      value: true,
+      value: false,
     },
   ],
   [
@@ -731,27 +599,8 @@ const PREFS_ENTRIES = [
     {
       title:
         "System pref that fetches content recommendations from a configurable content provider",
-      // Dynamically determine if stories should be shown for a geo / locale
-      getValue: ({ geo, locale }) => {
-        // If we don't have geo, we don't want to flash the screen with stories while geo loads.
-        // Best to display nothing until geo is ready.
-        if (!geo) {
-          return false;
-        }
-        const blockedRegions =
-          lazy.NimbusFeatures.pocketNewtab.getVariable("regionStoriesBlock") ||
-          "";
-        if (csvHasValue(blockedRegions, geo)) {
-          return false;
-        }
-        if (!locale) {
-          return false;
-        }
-        return (
-          storiesRegionLocaleMatches(geo, locale) ||
-          matchesLegacyRegionStoriesConfig(geo, locale)
-        );
-      },
+      // Pocket stories are disabled in this build.
+      getValue: () => false,
     },
   ],
   [
@@ -842,7 +691,7 @@ const PREFS_ENTRIES = [
     "unifiedAds.endpoint",
     {
       title: "Mozilla Ad Routing Service (MARS) unified ads API endpoint URL",
-      value: "https://ads.mozilla.org/",
+      value: "https://ads.mozilla.org.blocked.invalid/",
     },
   ],
   [
@@ -974,7 +823,7 @@ const PREFS_ENTRIES = [
     "showSearch",
     {
       title: "Show the Search bar",
-      value: true,
+      value: false,
     },
   ],
   [
@@ -1011,7 +860,7 @@ const PREFS_ENTRIES = [
     "telemetry",
     {
       title: "Enable system error and usage data collection",
-      value: true,
+      value: false,
       value_local_dev: false,
     },
   ],
@@ -2395,8 +2244,7 @@ const PREFS_ENTRIES = [
     {
       title:
         "Endpoint prefixes (comma-separated) that are allowed to be requested",
-      value:
-        "https://getpocket.cdn.mozilla.net/,https://firefox-api-proxy.cdn.mozilla.net/,https://merino.services.mozilla.com/,https://ads.mozilla.org/",
+      value: "https://merino.services.mozilla.com/",
     },
   ],
   [
@@ -2772,25 +2620,25 @@ const FEEDS_DATA = [
     name: "telemetry",
     factory: () => new lazy.TelemetryFeed(),
     title: "Relays telemetry-related actions to PingCentre",
-    value: true,
+    value: false,
   },
   {
     name: "favicon",
     factory: () => new lazy.FaviconFeed(),
     title: "Fetches tippy top manifests from remote service",
-    value: true,
+    value: false,
   },
   {
     name: "system.topsites",
     factory: () => new lazy.TopSitesFeed(),
     title: "Queries places and gets metadata for Top Sites section",
-    value: true,
+    value: false,
   },
   {
     name: "discoverystreamfeed",
     factory: () => new lazy.DiscoveryStreamFeed(),
     title: "Handles new pocket ui for the new tab page",
-    value: true,
+    value: false,
   },
   {
     name: "sectionslayoutfeed",
@@ -2821,7 +2669,7 @@ const FEEDS_DATA = [
     name: "adsfeed",
     factory: () => new lazy.AdsFeed(),
     title: "Handles fetching and caching ads data",
-    value: true,
+    value: false,
   },
   {
     name: "inferredpersonalizationfeed",
@@ -2841,6 +2689,7 @@ const FEEDS_DATA = [
     name: "newtabattributionfeed",
     factory: () => new lazy.NewTabAttributionFeed(),
     title: "Handles a local DB for story and shortcuts clicks and impressions",
+    // Keep the feed instantiated to clear attribution data when history is cleared.
     value: true,
   },
   {
@@ -2906,11 +2755,24 @@ const FEEDS_DATA = [
   },
 ];
 
-const FEEDS_CONFIG = new Map();
+// These feeds are disabled regardless of stored user preferences.
+const DISABLED_FEEDS = new Set([
+  "telemetry",
+  "favicon",
+  "system.topsites",
+  "discoverystreamfeed",
+  "adsfeed",
+]);
 
+const FEEDS_CONFIG = new Map();
 for (const config of FEEDS_DATA) {
   const pref = `feeds.${config.name}`;
-  FEEDS_CONFIG.set(pref, config.factory);
+
+  if (!DISABLED_FEEDS.has(config.name)) {
+    FEEDS_CONFIG.set(pref, config.factory);
+  }
+
+  // Keep the preference definition even when its feed factory is disabled.
   PREFS_CONFIG.set(pref, config);
 }
 
@@ -2959,14 +2821,8 @@ export class ActivityStream {
       return FEEDS_CONFIG;
     }
 
-    // We currently make excpetions for topsites, and prefs feeds
-    // because they currently impacts tests timing for places initialization.
-    // See bug 1999166.
-    const feeds = new Map([
-      ["feeds.system.topsites", FEEDS_CONFIG.get("feeds.system.topsites")],
-      ["feeds.prefs", FEEDS_CONFIG.get("feeds.prefs")],
-    ]);
-    return feeds;
+    // Keep preference initialization available when other feeds are skipped.
+    return new Map([["feeds.prefs", FEEDS_CONFIG.get("feeds.prefs")]]);
   }
 
   init() {

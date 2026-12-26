@@ -117,7 +117,7 @@ Not intended for user configuration, but is programmatically updated. Used for t
 ### `browser.newtabpage.activity-stream.discoverystream.endpoints`
 
 - Type: `string (URLs, CSV)`
-- Default: `https://getpocket.cdn.mozilla.net/,https://firefox-api-proxy.cdn.mozilla.net/,https://merino.services.mozilla.com/,https://ads.mozilla.org/`
+- Default: `https://merino.services.mozilla.com/`
 - Pref Type: AS
 
 A list of endpoints that are allowed to be used by Discovery Stream for remote content (eg: story metadata) and configuration (eg: remote layout definitions for experimentation).
@@ -138,31 +138,7 @@ If this is `false` the default hardcoded layout is used, and if it's `true` then
 
 Programmatically generated hash table where the keys are sponsored content IDs and the values are arrays of timestamps for every impression.
 
-### `browser.newtabpage.activity-stream.discoverystream.stories-region-locale-config`
 
-- Type: `string (JSON, [region, localePatterns] entries)`
-- Default: `STORIES_REGION_LOCALE_DEFAULT` in `ActivityStream.sys.mjs`
-- Pref Type: Firefox
-
-The region / locale pairs that get stories, for example `[["US",["en-*"]],["FR",["fr"]]]`. Entries are OR-ed. A locale pattern ending in `*` prefix-matches, and the region `*` matches any region, so a global English feed is `[["*",["en-*"]]]`. Exceptions to a `*` entry go in region-stories-block.
-
-### `browser.newtabpage.activity-stream.discoverystream.region-stories-config`
-
-- Type: `string (CSV, regions)`
-- Default: unset
-- Pref Type: Firefox
-
-Legacy, being replaced by stories-region-locale-config. Read only so that launched experiments setting `regionStoriesConfig` keep working; do not set it in new recipes.
-
-A comma separated list of geos that have stories enabled in newtab. It matches the client's geo with that list, then looks for a matching locale in `LEGACY_REGION_STORIES_LOCALES`.
-
-### `browser.newtabpage.activity-stream.discoverystream.region-spocs-config`
-
-- Type: `string (CSV, regions)`
-- Default: `US,CA,DE`
-- Pref Type: Firefox
-
-A comma separated list of geos that by default have spocs enabled in newtab. It matches the client's geo with that list.
 
 ### `browser.newtabpage.activity-stream.discoverystream.region-layout-config`
 

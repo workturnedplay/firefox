@@ -60,6 +60,7 @@ class NewTabAttributionService {
    */
   #dapSenderInternal;
   #dateProvider;
+  #enabledForTesting;
   // eslint-disable-next-line no-unused-private-class-members
   #testDapOptions;
 
@@ -68,10 +69,17 @@ class NewTabAttributionService {
    * @param {object} [options.dapSender] - Sends reports to DAP.
    * @param {{ now: () => number }} [options.dateProvider] - Defaults to Date.
    * @param {object} [options.testDapOptions]
+   * @param {boolean} [options.enableForTesting] - Test-only opt-in for attribution.
    */
-  constructor({ dapSender, dateProvider, testDapOptions } = {}) {
+  constructor({
+    dapSender,
+    dateProvider,
+    testDapOptions,
+    enableForTesting = false,
+  } = {}) {
     this.#dapSenderInternal = dapSender;
     this.#dateProvider = dateProvider ?? Date;
+    this.#enabledForTesting = enableForTesting === true;
     this.#testDapOptions = testDapOptions;
 
     this.dbName = "NewTabAttribution";
@@ -109,6 +117,10 @@ class NewTabAttributionService {
    *  with this event and submission to DAP.
    */
   async onAttributionEvent(type, params) {
+    if (!this.#enabledForTesting) {
+      return;
+    }
+
     try {
       const now = this.#now();
 
@@ -183,6 +195,10 @@ class NewTabAttributionService {
    *  'default': attributes the most recent eligible event of any type.
    */
   async onAttributionConversion(partnerId, lookbackDays, impressionType) {
+    if (!this.#enabledForTesting) {
+      return;
+    }
+
     try {
       const trainhopConfig = this.#getTrainhopConfig();
       const attributionConfig = trainhopConfig.attribution || {};

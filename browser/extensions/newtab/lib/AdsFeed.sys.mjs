@@ -97,8 +97,8 @@ export class AdsFeed {
   }
 
   isAdsFeedEnabled() {
-    // Check if AdsFeed is enabled
-    return this.store.getState().Prefs.values[PREF_UNIFIED_ADS_ADSFEED_ENABLED];
+    // MARS AdsFeed requests are disabled in this build.
+    return false;
   }
 
   isEnabled() {
@@ -267,6 +267,15 @@ export class AdsFeed {
    * @returns {Promise<object>} Response object containing ad information from MARS
    */
   async fetchData(supportedAdTypes) {
+    // Keep direct callers from bypassing the AdsFeed policy gate.
+    if (!this.isAdsFeedEnabled()) {
+      return {
+        ...(supportedAdTypes.tiles ? { tiles: [] } : {}),
+        ...(supportedAdTypes.spocs
+          ? { spocs: [], spocPlacements: [] }
+          : {}),
+      };
+    }
     const state = this.store.getState();
     // A plain object, since ObliviousHTTP.ohttpRequest reads headers with
     // Object.keys, which finds nothing on a Headers instance.

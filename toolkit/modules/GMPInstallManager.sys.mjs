@@ -30,23 +30,11 @@ function getScopedLogger(prefix) {
   return Log.repository.getLoggerWithMessagePrefix("Toolkit.GMP", prefix + " ");
 }
 
-const LOCAL_GMP_SOURCES = [
-  {
-    id: "gmp-gmpopenh264",
-    src: "chrome://global/content/gmp-sources/openh264.json",
-    installByDefault: true,
-  },
-  {
-    id: "gmp-widevinecdm",
-    src: "chrome://global/content/gmp-sources/widevinecdm.json",
-    installByDefault: true,
-  },
-  {
-    id: "gmp-widevinecdm-l1",
-    src: "chrome://global/content/gmp-sources/widevinecdm_l1.json",
-    installByDefault: false,
-  },
-];
+// GMP downloading, updating, and installation are disabled in this build.
+export const GMP_DOWNLOADS_ENABLED = false;
+
+// Keep the local-source list empty as an additional safeguard.
+const LOCAL_GMP_SOURCES = [];
 
 function getLocalSources() {
   if (GMPPrefs.getBool(GMPPrefs.KEY_ALLOW_LOCAL_SOURCES, true)) {
@@ -282,6 +270,11 @@ GMPInstallManager.prototype = {
    */
   async checkForAddons() {
     let log = getScopedLogger("GMPInstallManager.checkForAddons");
+
+    if (!GMP_DOWNLOADS_ENABLED) {
+      log.info("GMP downloads and updates are disabled in this build");
+      return { usedFallback: true, addons: [] };
+    }
     if (this._deferred) {
       log.error("checkForAddons already called");
       return Promise.reject({ type: "alreadycalled" });
@@ -508,6 +501,10 @@ GMPInstallManager.prototype = {
    *                 downloaderr, verifyerr or previouserrorencountered
    */
   installAddon(gmpAddon) {
+    if (!GMP_DOWNLOADS_ENABLED) {
+      return Promise.reject({ type: "disabled" });
+    }
+
     if (this._deferred) {
       let log = getScopedLogger("GMPInstallManager.installAddon");
       log.error("previous error encountered");
@@ -563,6 +560,11 @@ GMPInstallManager.prototype = {
    */
   async simpleCheckAndInstall() {
     let log = getScopedLogger("GMPInstallManager.simpleCheckAndInstall");
+
+    if (!GMP_DOWNLOADS_ENABLED) {
+      log.info("GMP downloads and updates are disabled in this build");
+      return { status: "disabled" };
+    }
 
     if (this._versionchangeOccurred()) {
       log.info(
@@ -806,6 +808,9 @@ GMPExtractor.prototype = {
    *         See GMPInstallManager.installAddon for resolve/rejected info
    */
   install() {
+    if (!GMP_DOWNLOADS_ENABLED) {
+      return Promise.reject({ target: this, type: "disabled" });
+    }
     this._deferred = Promise.withResolvers();
     let deferredPromise = this._deferred;
     let { zipPath, relativeInstallPath } = this;
@@ -854,6 +859,12 @@ GMPDownloader.prototype = {
    */
   start() {
     let log = getScopedLogger("GMPDownloader");
+
+    if (!GMP_DOWNLOADS_ENABLED) {
+      log.info("GMP downloads and installs are disabled in this build");
+      return Promise.reject({ target: this, type: "downloaderr" });
+    }
+
     let gmpAddon = this._gmpAddon;
     let now = Math.round(Date.now() / 1000);
     GMPPrefs.setInt(GMPPrefs.KEY_PLUGIN_LAST_INSTALL_START, now, gmpAddon.id);

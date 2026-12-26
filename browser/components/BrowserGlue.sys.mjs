@@ -1236,16 +1236,6 @@ BrowserGlue.prototype = {
    */
   _scheduleBestEffortUserIdleTasks() {
     const idleTasks = [
-      function GMPInstallManagerSimpleCheckAndInstall() {
-        let { GMPInstallManager } = ChromeUtils.importESModule(
-          "resource://gre/modules/GMPInstallManager.sys.mjs"
-        );
-        this._gmpInstallManager = new GMPInstallManager();
-        // We don't really care about the results, if someone is interested they
-        // can check the log.
-        this._gmpInstallManager.simpleCheckAndInstall().catch(() => {});
-      }.bind(this),
-
       function RemoteSettingsInit() {
         lazy.RemoteSettings.init();
         this._addBreachesSyncHandler();

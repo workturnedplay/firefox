@@ -6,6 +6,8 @@ import { XPCOMUtils } from "resource://gre/modules/XPCOMUtils.sys.mjs";
 
 import { AppConstants } from "resource://gre/modules/AppConstants.sys.mjs";
 
+import { GMP_DOWNLOADS_ENABLED } from "resource://gre/modules/GMPInstallManager.sys.mjs";
+
 const lazy = {};
 
 ChromeUtils.defineESModuleGetters(lazy, {
@@ -378,6 +380,9 @@ GMPWrapper.prototype = {
    * For the function used in those cases see `checkForUpdates`.
    */
   findUpdates(aListener, aReason) {
+    if (!GMP_DOWNLOADS_ENABLED) {
+      return Promise.resolve(false);
+    }
     this._log.trace(
       "findUpdates() - " + this._plugin.id + " - reason=" + aReason
     );
@@ -555,6 +560,9 @@ GMPWrapper.prototype = {
    * For the function used by the addon manager see `findUpdates`.
    */
   checkForUpdates(delay) {
+    if (!GMP_DOWNLOADS_ENABLED) {
+      return;
+    }
     if (this._isUpdateCheckPending) {
       return;
     }

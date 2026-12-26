@@ -1,0 +1,41 @@
+ac_add_options --enable-project=browser
+# Include source revision and repository URL in about:buildconfig.
+export MOZ_INCLUDE_SOURCE_INFO=1
+#export MOZ_SOURCE_REPO=https://github.com/mozilla-firefox/firefox
+export MOZ_SOURCE_REPO=https://github.com/workturnedplay/firefox
+
+ac_add_options --disable-debug
+
+
+# Optimization is enabled by default. No need to specify it explicitly. And yet, explicits are better!
+ac_add_options --enable-optimize
+
+# Hold off on these(following) settings until it actually compiles w/o errors with my patches, so that far it takes least amount of compile time (ie. 45mins max)
+
+# Enables release-engineering options and full Rust optimizations.
+# May increase build time; enable after patch porting/testing is complete.
+# ac_add_options --enable-release
+
+# Profile-Guided Optimization (PGO).
+# Performs an instrumented build, runs a profiling workload, then rebuilds.
+# Potential runtime improvement, but significantly increases build time.
+# ac_add_options MOZ_PGO=1
+
+#From my old Gentoo firefox 129.0 ebuild, as follows:
+
+ac_add_options --disable-accessibility
+ac_add_options --disable-webrtc
+ac_add_options --disable-crashreporter
+ac_add_options --disable-parental-controls
+# Don't carry over; it can hurt startup performance.
+# ac_add_options --disable-startupcache
+
+# Leave out while we're developing and running regression tests.
+#ac_add_options --disable-tests
+
+# "WMF is Windows Media Foundation; disabling it on Windows would be counterproductive for media support." - ChatGPT 6 (doesn't say if 6.3, from free plan anyway, with Thinking button enabled)
+#ac_add_options --disable-wmf
+#ac_add_options 
+
+ac_add_options --disable-system-extension-dirs
+

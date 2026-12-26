@@ -1,30 +1,22 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
-cd -- "$repo_root"
+script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 
-die() {
-    printf 'ERROR: %s\n' "$*" >&2
-    exit 1
-}
+# shellcheck source=firefox-git-common.sh
+source "$script_dir/firefox-git-common.sh"
 
-current_branch="$(git branch --show-current)"
-[[ "$current_branch" == "firefox-daily-patches" ]] ||
-    die "Expected firefox-daily-patches, currently on '${current_branch:-detached HEAD}'."
+firefox_git_prepare "$script_dir"
+firefox_git_require_work_branch
 
-if [[ -n "$(git status --porcelain --untracked-files=all)" ]]; then
-    git status --short
-    die "Working tree is not clean. Commit or stash changes first."
-fi
+# Do not publish a working branch that doesn't contain the current base.
+git merge-base --is-ancestor "$FIREFOX_BASE_BRANCH" "$FIREFOX_WORK_BRANCH" ||
+    firefox_git_die "Working branch does not contain current main. Run update-firefox-source.sh first."
 
-for state in rebase-merge rebase-apply; do
-    state_path="$(git rev-parse --git-path "$state")"
-    [[ ! -d "$state_path" ]] ||
-        die "A rebase is in progress. Finish or abort it before pushing."
-done
+printf '%s\n' '===== Publishing fork main ====='
+git push "$FIREFOX_FORK_REMOTE" \
+    "$FIREFOX_BASE_BRANCH:$FIREFOX_BASE_BRANCH"
 
-#-u establishes upstream tracking, while --force-with-lease protects against overwriting unexpected remote changes.
-git push -u --force-with-lease myfork "$current_branch"
-
-
+printf '\n%s\n' '===== Publishing daily patches branch ====='
+git push -u --force-with-lease "$FIREFOX_FORK_REMOTE" \
+    "$FIREFOX_WORK_BRANCH:$FIREFOX_WORK_BRANCH"

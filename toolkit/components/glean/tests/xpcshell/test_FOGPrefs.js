@@ -3,7 +3,7 @@
 
 "use strict";
 
-const TELEMETRY_SERVER_PREF = "toolkit.telemetry.server";
+
 const UPLOAD_PREF = "datareporting.healthreport.uploadEnabled";
 const LOCALHOST_PREF = "telemetry.fog.test.localhost_port";
 
@@ -17,8 +17,7 @@ Services.prefs.setIntPref(LOCALHOST_PREF, 45326);
 Services.fog.initializeFOG();
 
 add_task(function test_fog_does_not_store_backup_client_id() {
-  // Ensure Glean has finished initializing.
-  Glean.fog.initializations.testGetValue();
+
 
   Assert.equal(
     "",
@@ -27,32 +26,27 @@ add_task(function test_fog_does_not_store_backup_client_id() {
   );
 });
 
-add_task(function test_fog_upload_only() {
-  // Don't forget to point the telemetry server to localhost, or Telemetry
-  // might make a non-local connection during the test run.
-  Services.prefs.setStringPref(
-    TELEMETRY_SERVER_PREF,
-    "http://localhost/telemetry-fake/"
-  );
-  // Be sure to set port=-1 for faking success _before_ enabling upload.
-  // Or else there's a short window where we might send something.
+add_task(function test_fog_collection_cannot_be_enabled_by_prefs() {
+  // Attempt to re-enable collection after FOG has initialized.
   Services.prefs.setIntPref(LOCALHOST_PREF, -1);
   Services.prefs.setBoolPref(UPLOAD_PREF, true);
 
   const value = 42;
   Glean.testOnly.meaningOfLife.set(value);
-  // We specifically look at the custom ping's value because we know it
-  // won't be reset by being sent.
-  Assert.equal(value, Glean.testOnly.meaningOfLife.testGetValue("test-ping"));
 
-  // Despite upload being disabled, we keep the old values around.
-  Services.prefs.setBoolPref(UPLOAD_PREF, false);
-  Assert.equal(value, Glean.testOnly.meaningOfLife.testGetValue("test-ping"));
-
-  // Now, when we turn the fake upload off, we clear the stores
-  Services.prefs.setIntPref(LOCALHOST_PREF, 0);
   Assert.equal(
     undefined,
-    Glean.testOnly.meaningOfLife.testGetValue("test-ping")
+    Glean.testOnly.meaningOfLife.testGetValue("test-ping"),
+    "Glean must not record metrics when recording and upload prefs are enabled."
+  );
+
+  // Disabling the preferences again must not change the result.
+  Services.prefs.setBoolPref(UPLOAD_PREF, false);
+  Services.prefs.setIntPref(LOCALHOST_PREF, 0);
+
+  Assert.equal(
+    undefined,
+    Glean.testOnly.meaningOfLife.testGetValue("test-ping"),
+    "Glean collection must remain disabled after preference changes."
   );
 });

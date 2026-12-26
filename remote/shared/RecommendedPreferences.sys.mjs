@@ -432,8 +432,8 @@ const COMMON_PREFERENCES = new Map([
   ["startup.homepage_welcome_url", "about:blank"],
   ["startup.homepage_welcome_url.additional", ""],
 
-  // Don't upload telemetry reports
-  ["telemetry.fog.test.localhost_port", -1],
+  // Do not enable Glean recording in tests.
+  ["telemetry.fog.test.localhost_port", 0],
 
   // Do not show TOU new user modal which can interfere with tests
   ["termsofuse.bypassNotification", true],

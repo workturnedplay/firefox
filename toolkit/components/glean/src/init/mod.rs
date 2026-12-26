@@ -19,14 +19,10 @@ use glean::{ClientInfoMetrics, Configuration, ConfigurationBuilder};
 
 
 #[cfg(not(target_os = "android"))]
-mod upload_pref;
-#[cfg(not(target_os = "android"))]
 mod user_activity;
 mod viaduct_uploader;
 
 
-#[cfg(not(target_os = "android"))]
-use upload_pref::UploadPrefObserver;
 #[cfg(not(target_os = "android"))]
 use user_activity::UserActivityObserver;
 use viaduct_uploader::ViaductUploader;
@@ -68,12 +64,12 @@ pub extern "C" fn fog_init(
     fog_init_internal(
         data_path_override,
         app_id_override,
-        upload_enabled || recording_enabled,
+        false,
         uploader,
         // Flipping it around, because no value = defaults to false,
         // so we take in `disable` but pass on `enable`.
         !disable_internal_pings,
-        enable_store_submitted_pings,
+        false,
         None,
     )
     .into()
@@ -150,6 +146,11 @@ fn fog_init_internal(
     pings::register_pings(Some(&conf.application_id));
 
     glean::initialize(conf, client_info, None);
+
+    // Upload being disabled does not by itself guarantee that metrics are
+    // not recorded. Enforce the collection invariant for desktop FOG.
+    #[cfg(not(target_os = "android"))]
+    glean::set_collection_enabled(false);
 
     metrics::fog::initializations.stop_and_accumulate(timer_id);
 
@@ -231,14 +232,6 @@ fn build_configuration(
 
 #[cfg(not(target_os = "android"))]
 fn setup_observers() -> Result<(), nsresult> {
-    if let Err(e) = UploadPrefObserver::begin_observing() {
-        log::error!(
-            "Could not observe data upload pref. Abandoning FOG init due to {:?}",
-            e
-        );
-        return Err(e);
-    }
-
     if let Err(e) = UserActivityObserver::begin_observing() {
         log::error!(
             "Could not observe user activity. Abandoning FOG init due to {:?}",
@@ -381,9 +374,9 @@ fn fog_test_reset_internal(
 ) -> Result<(), nsresult> {
     let (mut conf, client_info) = build_configuration(data_path_override, app_id_override)?;
 
-    let upload_enabled = static_prefs::pref!("datareporting.healthreport.uploadEnabled");
-    let recording_enabled = static_prefs::pref!("telemetry.fog.test.localhost_port") < 0;
-    conf.upload_enabled = upload_enabled || recording_enabled;
+    // Test resets must never enable uploads or submitted-ping storage.
+    conf.upload_enabled = false;
+    conf.enable_store_submitted_pings = false;
 
     // Don't accidentally send "main" pings during tests.
     conf.use_core_mps = false;
@@ -392,6 +385,9 @@ fn fog_test_reset_internal(
     conf.uploader = Some(Box::new(ViaductUploader) as Box<dyn glean::net::PingUploader>);
 
     glean::test_reset_glean(conf, client_info, true);
+
+    // A test reset must not restore collection, regardless of preferences.
+    glean::set_collection_enabled(false);
 
     // Register all custom pings after we initialize.
     firefox_on_glean::factory::test_with_preserved_ping_state(|| pings::register_pings(None));

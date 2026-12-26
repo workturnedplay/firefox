@@ -102,10 +102,8 @@ user_pref("testing.supports.moz-bool-pref", false);
 // server in the middle of the tests.
 user_pref("toolkit.telemetry.enabled", false);
 user_pref("toolkit.telemetry.server", "https://%(server)s/telemetry-dummy/");
-// Default Glean to "record but don't report" mode, and to never trigger
-// activity-based ping submission. Docs:
-// https://source.firefox.dev/docs/toolkit/components/glean/dev/preferences.html
-user_pref("telemetry.fog.test.localhost_port", -1);
+// Never enable Glean collection in test profiles.
+user_pref("telemetry.fog.test.localhost_port", 0);
 user_pref("telemetry.fog.test.activity_limit", -1);
 user_pref("telemetry.fog.test.inactivity_limit", -1);
 // Slow down early "events" pings to make testing easier.

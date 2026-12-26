@@ -16,6 +16,25 @@ const UPLOAD_PREF = "datareporting.healthreport.uploadEnabled";
 const DEBUG_PREF = "nimbus.debug";
 const AI_FEATURES_ENABLED_PREF = "browser.ai.control.default";
 
+async function setupTestWithEnabledGate(
+  gate,
+  { init = true, ...args } = {}
+) {
+  const test = await NimbusTestUtils.setupTest({
+    ...args,
+    init: false,
+  });
+
+  // Exercise loader mechanics independently of this build's production policy.
+  test.sandbox.stub(ExperimentAPI, gate).get(() => true);
+
+  if (init) {
+    await ExperimentAPI.init();
+  }
+
+  return test;
+}
+
 add_setup(async function setup() {
   Services.fog.initializeFOG();
 });
@@ -38,10 +57,13 @@ add_task(async function test_lazy_pref_getters() {
 });
 
 add_task(async function test_init_with_opt_in() {
-  const { sandbox, loader, cleanup } = await NimbusTestUtils.setupTest({
-    init: false,
-    migrationState: NimbusTestUtils.migrationState.LATEST,
-  });
+  const { sandbox, loader, cleanup } = await setupTestWithEnabledGate(
+    "rolloutsEnabled",
+    {
+      init: false,
+      migrationState: NimbusTestUtils.migrationState.LATEST,
+    }
+  );
   sandbox.spy(loader, "setTimer");
   sandbox.spy(loader, "updateRecipes");
 
@@ -77,7 +99,8 @@ add_task(async function test_updateRecipes() {
     targeting: "false",
   });
 
-  const { sandbox, loader, manager, cleanup } = await NimbusTestUtils.setupTest(
+  const { sandbox, loader, manager, cleanup } = await setupTestWithEnabledGate(
+    "studiesEnabled",
     {
       init: false,
       experiments: [passRecipe, failRecipe],
@@ -270,10 +293,13 @@ add_task(async function test_optIn_studies_disabled() {
 add_task(async function test_enrollment_changed_notification() {
   const recipe = NimbusTestUtils.factories.recipe("foo");
 
-  const { sandbox, loader, cleanup } = await NimbusTestUtils.setupTest({
-    init: false,
-    experiments: [recipe],
-  });
+  const { sandbox, loader, cleanup } = await setupTestWithEnabledGate(
+    "studiesEnabled",
+    {
+      init: false,
+      experiments: [recipe],
+    }
+  );
   sandbox.spy(loader, "updateRecipes");
   sandbox.stub(loader.manager, "onRecipe").resolves();
 
@@ -291,7 +317,7 @@ add_task(async function test_experiment_optin_targeting() {
   Services.prefs.setBoolPref(DEBUG_PREF, true);
 
   const { sandbox, loader, manager, cleanup } =
-    await NimbusTestUtils.setupTest();
+    await setupTestWithEnabledGate("studiesEnabled");
 
   const recipe = NimbusTestUtils.factories.recipe("foo", {
     targeting: "false",
@@ -334,11 +360,16 @@ add_task(async function test_experiment_optin_targeting() {
   await cleanup();
 });
 
-add_task(async function testUpdateIfAiPrefChanges() {
+add_task(async function test_ai_pref_changes_do_not_enable_nimbus() {
   const AVAILABLE = "available";
   const BLOCKED = "blocked";
 
-  const AI_TARGETING = `'${AI_FEATURES_ENABLED_PREF}'|preferenceValue == '${AVAILABLE}'`;
+  const originalHadUserValue = Services.prefs.prefHasUserValue(
+    AI_FEATURES_ENABLED_PREF
+  );
+  const originalValue = Services.prefs.getStringPref(
+    AI_FEATURES_ENABLED_PREF
+  );
 
   Services.prefs.setStringPref(AI_FEATURES_ENABLED_PREF, AVAILABLE);
 
@@ -346,7 +377,7 @@ add_task(async function testUpdateIfAiPrefChanges() {
     "experiment",
     { featureId: "no-feature-firefox-desktop" },
     {
-      targeting: AI_TARGETING,
+      targeting: `'${AI_FEATURES_ENABLED_PREF}'|preferenceValue == '${AVAILABLE}'`,
     }
   );
 
@@ -355,56 +386,76 @@ add_task(async function testUpdateIfAiPrefChanges() {
     { featureId: "no-feature-firefox-desktop" },
     {
       isRollout: true,
-      targeting: AI_TARGETING,
+      targeting: `'${AI_FEATURES_ENABLED_PREF}'|preferenceValue == '${AVAILABLE}'`,
     }
   );
 
-  const { cleanup, manager } = await NimbusTestUtils.setupTest({
-    experiments: [experiment, rollout],
-    migrationState: NimbusTestUtils.migrationState.LATEST,
-  });
+  // Use the real production gates: do not use the enabled test wrapper here.
+  const { cleanup, manager, loader, sandbox } =
+    await NimbusTestUtils.setupTest({
+      experiments: [experiment, rollout],
+      migrationState: NimbusTestUtils.migrationState.LATEST,
+    });
+
+  sandbox.spy(loader, "updateRecipes");
+
+  Assert.ok(!ExperimentAPI.enabled, "Nimbus enrollment is disabled");
+  Assert.ok(!loader._enabled, "Remote Settings experiment loader is disabled");
 
   Assert.ok(
-    manager.store.get(experiment.slug)?.active,
-    "Enrolled in experiment"
+    !manager.store.get(experiment.slug)?.active,
+    "AI experiment must not enroll"
+  );
+  Assert.ok(
+    !manager.store.get(rollout.slug)?.active,
+    "AI rollout must not enroll"
   );
 
-  Assert.ok(manager.store.get(rollout.slug)?.active, "Enrolled in rollout");
+  // AI availability remains independently controllable.
+  Services.prefs.setStringPref(AI_FEATURES_ENABLED_PREF, BLOCKED);
+  await TestUtils.waitForCondition(
+    () => !ExperimentAPI.aiFeaturesEnabled,
+    "AI features become blocked"
+  );
+  await TestUtils.waitForCondition(
+    () => loader.updateRecipes.callCount === 1,
+    "Blocked preference change reaches the update entry point"
+  );
 
-  info("Disabling AI features");
-  {
-    const updatedPromise = promiseEnrollmentsUpdated();
-    Services.prefs.setStringPref(AI_FEATURES_ENABLED_PREF, BLOCKED);
-    await updatedPromise;
-    await ExperimentAPI._rsLoader.finishedUpdating();
+  Services.prefs.setStringPref(AI_FEATURES_ENABLED_PREF, AVAILABLE);
+  await TestUtils.waitForCondition(
+    () => ExperimentAPI.aiFeaturesEnabled,
+    "AI features become available"
+  );
+  await TestUtils.waitForCondition(
+    () => loader.updateRecipes.callCount === 2,
+    "Available preference change reaches the update entry point"
+  );
 
-    const experimentEnrollment = manager.store.get(experiment.slug);
-    Assert.ok(!experimentEnrollment.active, "Experiment no longer active");
-    Assert.equal(experimentEnrollment.unenrollReason, "targeting-mismatch");
+  Assert.ok(ExperimentAPI.aiFeaturesEnabled, "AI features remain available");
+  Assert.ok(!ExperimentAPI.enabled, "AI availability must not enable Nimbus");
+  Assert.ok(!loader._enabled, "The experiment loader remains disabled");
 
-    const rolloutEnrollment = manager.store.get(rollout.slug);
-    Assert.ok(!rolloutEnrollment.active, "Rollout no longer active");
-    Assert.equal(rolloutEnrollment.unenrollReason, "targeting-mismatch");
-  }
+  Assert.equal(
+    loader.updateRecipes.callCount,
+    2,
+    "Both AI preference changes reach the update entry point"
+  );
 
-  info("Enabling AI features");
-  {
-    const updatedPromise = promiseEnrollmentsUpdated();
-    Services.prefs.setStringPref(AI_FEATURES_ENABLED_PREF, AVAILABLE);
-    await updatedPromise;
-    await ExperimentAPI._rsLoader.finishedUpdating();
-
-    const experimentEnrollment = manager.store.get(experiment.slug);
-    Assert.ok(!experimentEnrollment.active, "Experiment is not active");
-    Assert.equal(experimentEnrollment.unenrollReason, "targeting-mismatch");
-
-    const rolloutEnrollment = manager.store.get(rollout.slug);
-    Assert.ok(rolloutEnrollment.active, "Rollout is active again");
-  }
-
-  await manager.unenroll(rollout.slug, "test");
+  Assert.ok(
+    !manager.store.get(experiment.slug)?.active,
+    "AI experiment remains unenrolled"
+  );
+  Assert.ok(
+    !manager.store.get(rollout.slug)?.active,
+    "AI rollout remains unenrolled"
+  );
 
   await cleanup();
 
-  Services.prefs.clearUserPref(AI_FEATURES_ENABLED_PREF);
+  if (originalHadUserValue) {
+    Services.prefs.setStringPref(AI_FEATURES_ENABLED_PREF, originalValue);
+  } else {
+    Services.prefs.clearUserPref(AI_FEATURES_ENABLED_PREF);
+  }
 });

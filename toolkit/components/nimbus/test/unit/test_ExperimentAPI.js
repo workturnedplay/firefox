@@ -870,6 +870,7 @@ add_task(async function test_updateRecipesForFeatures() {
   const { sandbox, loader, cleanup } = await NimbusTestUtils.setupTest({
     init: false,
   });
+  sandbox.stub(ExperimentAPI, "studiesEnabled").get(() => true);
   sandbox.spy(loader, "updateRecipes");
 
   await ExperimentAPI.updateRecipesForFeatures("test-trigger", ["foo", "bar"]);
@@ -888,15 +889,32 @@ add_task(async function test_updateRecipesForFeatures() {
 });
 
 add_task(
-  async function test_updateRecipesForFeatures_studiesAndRolloutsDisabled() {
+  async function test_upstreamEnrollmentGatesCannotBeReenabledByPrefs() {
     const prefs = [
       "app.shield.optoutstudies.enabled",
       "nimbus.rollouts.enabled",
+      "datareporting.healthreport.uploadEnabled",
     ];
-    const originalValues = prefs.map(pref =>
-      Services.prefs.getBoolPref(pref, false)
+
+    const originalValues = prefs.map(pref => ({
+      hadUserValue: Services.prefs.prefHasUserValue(pref),
+      value: Services.prefs.getBoolPref(pref, false),
+    }));
+
+    // Verify the actual production defaults, not just the effective getters.
+    const defaults = Services.prefs.getDefaultBranch("");
+    Assert.equal(
+      defaults.getBoolPref("app.shield.optoutstudies.enabled"),
+      false,
+      "Studies default must remain disabled"
     );
-    prefs.forEach(pref => Services.prefs.setBoolPref(pref, false));
+    Assert.equal(
+      defaults.getBoolPref("nimbus.rollouts.enabled"),
+      false,
+      "Rollouts default must remain disabled"
+    );
+
+    prefs.forEach(pref => Services.prefs.setBoolPref(pref, true));
 
     const { sandbox, loader, cleanup } = await NimbusTestUtils.setupTest({
       init: false,
@@ -905,11 +923,24 @@ add_task(
 
     await ExperimentAPI.updateRecipesForFeatures("test-trigger", ["foo"]);
 
-    Assert.ok(!loader.updateRecipes.calledWith("test-trigger"));
+    Assert.ok(!ExperimentAPI.labsEnabled, "Firefox Labs must remain disabled");
+    Assert.ok(!ExperimentAPI.studiesEnabled, "Studies must remain disabled");
+    Assert.ok(!ExperimentAPI.rolloutsEnabled, "Rollouts must remain disabled");
+    Assert.ok(!ExperimentAPI.enabled, "Nimbus enrollment must remain disabled");
+
+    Assert.ok(
+      !loader.updateRecipes.calledWith("test-trigger"),
+      "Feature updates must not fetch recipes when enrollment is disabled"
+    );
 
     await cleanup();
-    prefs.forEach((pref, i) =>
-      Services.prefs.setBoolPref(pref, originalValues[i])
-    );
+
+    prefs.forEach((pref, i) => {
+      if (originalValues[i].hadUserValue) {
+        Services.prefs.setBoolPref(pref, originalValues[i].value);
+      } else {
+        Services.prefs.clearUserPref(pref);
+      }
+    });
   }
 );

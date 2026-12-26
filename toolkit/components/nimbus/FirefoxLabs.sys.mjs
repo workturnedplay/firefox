@@ -51,6 +51,10 @@ export class FirefoxLabs {
       throw new Error("FirefoxLabs can only be created in the main process");
     }
 
+    if (!lazy.ExperimentAPI.labsEnabled) {
+      return new FirefoxLabs([]);
+    }
+
     const entries = await lazy.ExperimentAPI.manager.getAvailableOptIns();
     return new FirefoxLabs(entries);
   }
@@ -66,6 +70,13 @@ export class FirefoxLabs {
   async enroll(slug, branchSlug, { originalPrefValues } = {}) {
     if (!slug || !branchSlug) {
       throw new TypeError("enroll: slug and branchSlug are required");
+    }
+
+    // An existing FirefoxLabs instance may have been created while Labs
+    // was enabled. Recheck the gate at the actual enrollment boundary.
+    if (!lazy.ExperimentAPI.labsEnabled) {
+      lazy.log.warn("Firefox Labs enrollment is disabled");
+      return;
     }
 
     const entry = this.#optIns.get(slug);

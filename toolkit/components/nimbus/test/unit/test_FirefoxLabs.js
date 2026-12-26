@@ -5,8 +5,22 @@ const { FirefoxLabs } = ChromeUtils.importESModule(
   "resource://nimbus/FirefoxLabs.sys.mjs"
 );
 
-function setupTest({ ...ctx }) {
-  return NimbusTestUtils.setupTest({ ...ctx, clearTelemetry: true });
+async function setupTest({ init = true, ...ctx } = {}) {
+  const test = await NimbusTestUtils.setupTest({
+    ...ctx,
+    init: false,
+    clearTelemetry: true,
+  });
+
+  // These tests exercise Firefox Labs mechanics, not the production policy.
+  const labsEnabled = { value: true };
+  test.sandbox.stub(ExperimentAPI, "labsEnabled").get(() => labsEnabled.value);
+
+  if (init) {
+    await ExperimentAPI.init();
+  }
+
+  return { ...test, labsEnabled };
 }
 
 add_setup(function () {
@@ -216,6 +230,48 @@ add_task(async function test_enroll() {
   Assert.ok(manager.store.get(recipe.slug)?.active, "Active enrollment exists");
 
   labs.unenroll(recipe.slug);
+
+  await cleanup();
+});
+
+add_task(async function test_existing_object_cannot_enroll_after_labs_disabled() {
+  const recipe = NimbusTestUtils.factories.recipe.withFeatureConfig(
+    "stale-opt-in",
+    { featureId: "nimbus-qa-1" },
+    { isFirefoxLabsOptIn: true }
+  );
+
+  const { sandbox, manager, cleanup, labsEnabled } = await setupTest({
+    experiments: [recipe],
+  });
+
+  // Create the object while Labs is enabled.
+  const labs = await FirefoxLabs.create();
+  sandbox.spy(manager, "enroll");
+
+  // Simulate the policy changing after the object was obtained.
+  labsEnabled.value = false;
+
+  await labs.enroll(recipe.slug, recipe.branches[0].slug);
+
+  Assert.ok(
+    manager.enroll.notCalled,
+    "An existing FirefoxLabs object must not enroll after Labs is disabled"
+  );
+
+  Assert.ok(
+    !manager.store.get(`optin-${recipe.slug}`)?.active,
+    "No enrollment should have been created"
+  );
+
+  // New instances must also receive no opt-in entries.
+  const disabledLabs = await FirefoxLabs.create();
+  await disabledLabs.enroll(recipe.slug, recipe.branches[0].slug);
+
+  Assert.ok(
+    manager.enroll.notCalled,
+    "A newly created disabled FirefoxLabs object must not enroll"
+  );
 
   await cleanup();
 });

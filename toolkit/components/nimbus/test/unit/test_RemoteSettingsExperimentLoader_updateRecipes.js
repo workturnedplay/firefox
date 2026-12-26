@@ -75,8 +75,33 @@ add_setup(async function setup() {
   Services.fog.initializeFOG();
 });
 
-function setupTest({ ...args } = {}) {
-  return NimbusTestUtils.setupTest({ ...args, clearTelemetry: true });
+async function setupTest({
+  init = true,
+  studiesEnabled = true,
+  rolloutsEnabled = true,
+  labsEnabled = true,
+  ...args
+} = {}) {
+  const test = await NimbusTestUtils.setupTest({
+    ...args,
+    init: false,
+    clearTelemetry: true,
+  });
+
+  // These tests exercise Nimbus mechanics under explicitly enabled test gates.
+  test.sandbox
+    .stub(ExperimentAPI, "studiesEnabled")
+    .get(() => studiesEnabled);
+  test.sandbox
+    .stub(ExperimentAPI, "rolloutsEnabled")
+    .get(() => rolloutsEnabled);
+  test.sandbox.stub(ExperimentAPI, "labsEnabled").get(() => labsEnabled);
+
+  if (init) {
+    await ExperimentAPI.init();
+  }
+
+  return test;
 }
 
 add_task(async function test_updateRecipes_invalidFeatureId() {
@@ -2262,7 +2287,8 @@ add_task(async function test_updateRecipes_enrollmentStatus_notEnrolled() {
 
 async function doEnrollmentStatusOptOutTest(
   expectedEvents,
-  expectedEnrollments
+  expectedEnrollments,
+  disabledCategory
 ) {
   const recipes = [
     NimbusTestUtils.factories.recipe.withFeatureConfig("previous-experiment", {
@@ -2297,6 +2323,8 @@ async function doEnrollmentStatusOptOutTest(
   ];
 
   const { cleanup } = await setupTest({
+    studiesEnabled: disabledCategory !== "studies",
+    rolloutsEnabled: disabledCategory !== "rollouts",
     populateStore: store => {
       NimbusTestUtils.addEnrollmentForRecipe(recipes[0], {
         store,
@@ -2317,6 +2345,8 @@ async function doEnrollmentStatusOptOutTest(
     migrationState: NimbusTestUtils.migrationState.LATEST,
     experiments: recipes,
     init: false,
+    studiesEnabled: disabledCategory !== "studies",
+    rolloutsEnabled: disabledCategory !== "rollouts",
   });
 
   await GleanPings.nimbusTargetingContext.testSubmission(
@@ -2338,7 +2368,6 @@ async function doEnrollmentStatusOptOutTest(
 }
 
 add_task(async function testUpdateRecipesEnrollmentStatusStudiesOptOut() {
-  Services.prefs.setBoolPref("app.shield.optoutstudies.enabled", false);
   await doEnrollmentStatusOptOutTest(
     [
       {
@@ -2364,14 +2393,12 @@ add_task(async function testUpdateRecipesEnrollmentStatusStudiesOptOut() {
         branch: "control",
       },
     ],
-    ["previous-rollout", "rollout"]
+    ["previous-rollout", "rollout"],
+    "studies"
   );
-  Services.prefs.setBoolPref("app.shield.optoutstudies.enabled", true);
 });
 
 add_task(async function testUpdateRecipesEnrollmentStatusRolloutsOptOut() {
-  Services.prefs.setBoolPref("nimbus.rollouts.enabled", false);
-
   await doEnrollmentStatusOptOutTest(
     [
       {
@@ -2391,9 +2418,9 @@ add_task(async function testUpdateRecipesEnrollmentStatusRolloutsOptOut() {
         reason: "OptOut",
       },
     ],
-    ["experiment"]
+    ["experiment"],
+    "rollouts"
   );
-  Services.prefs.setBoolPref("nimbus.rollouts.enabled", true);
 });
 
 add_task(async function test_updateRecipesWithPausedEnrollment() {
@@ -3710,7 +3737,7 @@ add_task(async function testUpdateRecipesOnlyFeatureIdsLabs() {
     }),
   ];
 
-  const { cleanup, manager, loader } = await NimbusTestUtils.setupTest({
+  const { cleanup, manager, loader } = await setupTest({
     experiments,
     features,
   });
@@ -3733,7 +3760,7 @@ add_task(async function testUpdateRecipesOnlyFeatureIdsLabs() {
 });
 
 add_task(async function testFinishedUpdatingResolvesAfterException() {
-  const { sandbox, loader, cleanup } = await NimbusTestUtils.setupTest();
+  const { sandbox, loader, cleanup } = await setupTest();
 
   // We need just need to trigger an exception inside #updateImpl.
   sandbox.stub(loader, "_partitionRecipes").throws(new Error("uh oh"));

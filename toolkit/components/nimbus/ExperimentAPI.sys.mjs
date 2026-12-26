@@ -162,35 +162,9 @@ export const ExperimentAPI = new (class {
      * @see {@link Prefs.AI_FEATURES_ENABLED}
      */
     aiFeaturesEnabled: "blocked",
-
-    /**
-     * Whether or not rollouts are enabled.
-     *
-     * @see {@link Prefs.ROLLOUTS_ENABLED}
-     */
-    rolloutsEnabled: false,
-
-    /**
-     * Whether or not opt-out studies are enabled.
-     *
-     * @see {@link Prefs.STUDIES_ENABLED}
-     */
-    studiesEnabled: false,
-
-    /**
-     * Whether or not telemetry is enabled.
-     *
-     * @see {@link Prefs.TELEMETRY_ENABLED}
-     */
-    telemetryEnabled: false,
   };
 
-  /**
-   * Whether or not studies are enabled.
-   *
-   * @see {@link studiesEnabled}
-   */
-  #studiesEnabled = false;
+
 
   /**
    * @type {FirstStartupTimestamps | null }
@@ -502,46 +476,28 @@ export const ExperimentAPI = new (class {
   }
 
   #computeEnabled() {
-    this.#prefValues.rolloutsEnabled = Services.prefs.getBoolPref(
-      Prefs.ROLLOUTS_ENABLED,
-      false
-    );
-    this.#prefValues.studiesEnabled = Services.prefs.getBoolPref(
-      Prefs.STUDIES_ENABLED,
-      false
-    );
-    this.#prefValues.telemetryEnabled = Services.prefs.getBoolPref(
-      Prefs.TELEMETRY_ENABLED,
-      false
-    );
-
     this.#prefValues.aiFeaturesEnabled = Services.prefs.getStringPref(
       Prefs.AI_FEATURES_ENABLED
     );
-
-    this.#studiesEnabled =
-      this.#prefValues.studiesEnabled &&
-      this.#prefValues.telemetryEnabled &&
-      Services.policies.isAllowed("Shield");
   }
 
   get enabled() {
     return this.labsEnabled || this.rolloutsEnabled || this.studiesEnabled;
   }
 
+  // Firefox Labs enrollment is deliberately disabled in this build.
   get labsEnabled() {
-    return Services.policies.isAllowed("FirefoxLabs");
+    return false;
   }
 
+  // This build does not participate in Nimbus rollouts.
   get rolloutsEnabled() {
-    return (
-      this.#prefValues.rolloutsEnabled &&
-      Services.policies.isAllowed("NimbusRollouts")
-    );
+    return false;
   }
 
+  // This build does not participate in Nimbus opt-out studies.
   get studiesEnabled() {
-    return this.#studiesEnabled;
+    return false;
   }
 
   get aiFeaturesEnabled() {
@@ -655,9 +611,8 @@ export const ExperimentAPI = new (class {
         this.manager._handleRolloutsOptOut();
       }
 
-      // Labs is disabled only by policy, so it cannot be disabled at runtime.
-      // Thus we only need to notify the RemoteSettingsExperimentLoader when
-      // studies or rollouts become enabled or disabled.
+      // Firefox Labs is permanently disabled in this build. Only changes to
+      // studies or rollouts require notifying the Remote Settings loader.
       await this._rsLoader.onEnabledPrefChange();
 
       Services.obs.notifyObservers(null, this.STUDIES_ENABLED_CHANGED);

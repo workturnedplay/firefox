@@ -20,7 +20,8 @@ add_task(async function testTimerTriggersUpdate() {
     init: false,
   });
 
-  sandbox.stub(loader, "updateRecipes");
+  sandbox.stub(loader, "updateRecipes").resolves();
+  sandbox.stub(ExperimentAPI, "rolloutsEnabled").get(() => true);
 
   await ExperimentAPI.init();
 

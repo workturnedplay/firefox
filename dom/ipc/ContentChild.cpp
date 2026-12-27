@@ -2782,14 +2782,6 @@ mozilla::ipc::IPCResult ContentChild::RecvSetRemoteType(
     SetProcessName("Web Content"_ns, nullptr, &aProfile);
   }
 
-  // Turn off Spectre mitigations in isolated web content processes.
-  if (StaticPrefs::javascript_options_spectre_disable_for_isolated_content() &&
-      StaticPrefs::browser_opaqueResponseBlocking() &&
-      (aRemoteType.IsIsolatedWeb() || aRemoteType.IsPrivilegedAbout() ||
-       aRemoteType.IsPrivilegedMozilla())) {
-    JS::DisableSpectreMitigationsAfterInit();
-  }
-
   // Only include the kind, as we don't want to include URIs from
   // Fission-isolated processes.
   CrashReporter::RecordAnnotationNSCString(

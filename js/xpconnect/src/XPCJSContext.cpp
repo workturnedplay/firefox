@@ -966,24 +966,18 @@ static void LoadStartupJSPrefs(XPCJSContext* xpccx) {
 
 #if !defined(JS_CODEGEN_MIPS64) && !defined(JS_CODEGEN_RISCV64) && \
     !defined(JS_CODEGEN_LOONG64)
+  // Keep Spectre mitigations enabled in every JS context. These security
+  // protections must not be disabled by preferences or process isolation.
   JS_SetGlobalJitCompilerOption(
-      cx, JSJITCOMPILER_SPECTRE_INDEX_MASKING,
-      StaticPrefs::javascript_options_spectre_index_masking_DoNotUseDirectly());
+      cx, JSJITCOMPILER_SPECTRE_INDEX_MASKING, true);
   JS_SetGlobalJitCompilerOption(
-      cx, JSJITCOMPILER_SPECTRE_OBJECT_MITIGATIONS,
-      StaticPrefs::
-          javascript_options_spectre_object_mitigations_DoNotUseDirectly());
+      cx, JSJITCOMPILER_SPECTRE_OBJECT_MITIGATIONS, true);
   JS_SetGlobalJitCompilerOption(
-      cx, JSJITCOMPILER_SPECTRE_STRING_MITIGATIONS,
-      StaticPrefs::
-          javascript_options_spectre_string_mitigations_DoNotUseDirectly());
+      cx, JSJITCOMPILER_SPECTRE_STRING_MITIGATIONS, true);
   JS_SetGlobalJitCompilerOption(
-      cx, JSJITCOMPILER_SPECTRE_VALUE_MASKING,
-      StaticPrefs::javascript_options_spectre_value_masking_DoNotUseDirectly());
+      cx, JSJITCOMPILER_SPECTRE_VALUE_MASKING, true);
   JS_SetGlobalJitCompilerOption(
-      cx, JSJITCOMPILER_SPECTRE_JIT_TO_CXX_CALLS,
-      StaticPrefs::
-          javascript_options_spectre_jit_to_cxx_calls_DoNotUseDirectly());
+      cx, JSJITCOMPILER_SPECTRE_JIT_TO_CXX_CALLS, true);
 #endif
 
   bool writeProtectCode = true;

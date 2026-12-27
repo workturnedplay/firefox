@@ -10740,50 +10740,6 @@
   set_spidermonkey_pref: startup
 #endif
 
-#if !defined(JS_CODEGEN_MIPS64) && !defined(JS_CODEGEN_LOONG64)
-  # Spectre security vulnerability mitigations for the JS JITs.
-  #
-  # NOTE: The MIPS and LoongArch backends do not support these mitigations (and generally
-  #       do not need them). In that case, leave the pref unlisted with its
-  #       default value of false.
--   name: javascript.options.spectre.index_masking
-    type: bool
-    value: true
-    mirror: always  # LoadStartupJSPrefs
-    do_not_use_directly: true
-
--   name: javascript.options.spectre.object_mitigations
-    type: bool
-    value: true
-    mirror: always  # LoadStartupJSPrefs
-    do_not_use_directly: true
-
--   name: javascript.options.spectre.string_mitigations
-    type: bool
-    value: true
-    mirror: always  # LoadStartupJSPrefs
-    do_not_use_directly: true
-
--   name: javascript.options.spectre.value_masking
-    type: bool
-    value: true
-    mirror: always  # LoadStartupJSPrefs
-    do_not_use_directly: true
-
--   name: javascript.options.spectre.jit_to_cxx_calls
-    type: bool
-    value: false
-    mirror: always  # LoadStartupJSPrefs
-    do_not_use_directly: true
-#endif  // !defined(JS_CODEGEN_MIPSXX) && !defined(JS_CODEGEN_LOONG64)
-
-# Separate pref to override the values of the Spectre-related prefs above for
-# isolated web content processes, where we don't need these mitigations.
-- name: javascript.options.spectre.disable_for_isolated_content
-  type: bool
-  value: true
-  mirror: always
-
 # Whether the W^X policy is enforced to mark JIT code pages as either writable
 # or executable but never both at the same time. OpenBSD defaults to W^X.
 - name: javascript.options.content_process_write_protect_code

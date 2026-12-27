@@ -6382,7 +6382,9 @@ ${
         }
 
         this.focusedViaMousedown = !this.focused;
-        this._preventClickSelectsAll = this.focused;
+        this._preventClickSelectsAll =
+          this.focused ||
+          this.#isInsideContainer(event.composedTarget, this.inputField);
 
         // Keep the focus status, since the attribute may be changed
         // upon calling this.focus().

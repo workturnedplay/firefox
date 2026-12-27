@@ -5634,7 +5634,8 @@ ${
 
   /**
    * Set when a click shouldn't select all the text: either the input already
-   * had focus at mousedown, or the user typed after the focusing mousedown.
+   * had focus at mousedown, the mousedown targeted the input itself, or the
+   * user typed after the focusing mousedown.
    */
   #preventClickSelectsAll = false;
 
@@ -5921,7 +5922,8 @@ ${
         }
 
         this.focusedViaMousedown = !this.focused;
-        this.#preventClickSelectsAll = this.focused;
+        this.#preventClickSelectsAll =
+          this.focused || event.target == this.inputField;
 
         // Keep the focus status, since the attribute may be changed
         // upon calling this.focus().

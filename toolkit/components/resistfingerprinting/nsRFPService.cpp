@@ -117,7 +117,7 @@ static mozilla::LazyLogModule gTimestamps("Timestamps");
   "toolkit.telemetry.user_characteristics_ping.uuid"
 #define INTL_ACCEPT_LANGUAGES_PREF "intl.accept_languages"
 
-#define RFP_TIMER_UNCONDITIONAL_VALUE 20
+#define RFP_TIMER_UNCONDITIONAL_VALUE 16667
 #define LAST_PB_SESSION_EXITED_TOPIC "last-pb-context-exited"
 #define IDLE_TOPIC "browser-idle-startup-tasks-finished"
 #define COMPOSITOR_CREATED "compositor:created"
@@ -736,12 +736,12 @@ double nsRFPService::ReduceTimePrecisionImpl(double aTime, TimeScale aTimeScale,
 
   // This boolean will serve as a flag indicating we are clamping the time
   // unconditionally. We do this when timer reduction preference is off; but we
-  // still want to apply 20us clamping to al timestamps to avoid leaking
-  // nano-second precision.
+  // still want to apply 16.667ms clamping to all timestamps to avoid exposing
+  // high-resolution timing information.
   bool unconditionalClamping = false;
   if (aType == UnconditionalAKAHighRes || aResolutionUSec <= 0) {
     unconditionalClamping = true;
-    aResolutionUSec = RFP_TIMER_UNCONDITIONAL_VALUE;  // 20 microseconds
+    aResolutionUSec = RFP_TIMER_UNCONDITIONAL_VALUE;  // 16,667 microseconds
     aContextMixin = 0;  // Just clarifies our logging statement at the end,
                         // otherwise unused
   }

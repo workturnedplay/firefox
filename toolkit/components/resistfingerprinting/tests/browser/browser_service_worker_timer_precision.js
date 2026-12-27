@@ -15,8 +15,8 @@
 const PRECISION_MS = 100;
 
 // What unconditional reduction clamps to when left enabled
-// (RFP_TIMER_UNCONDITIONAL_VALUE); a 100ms check cannot see it.
-const UNCONDITIONAL_PRECISION_MS = 0.02;
+// (RFP_TIMER_UNCONDITIONAL_VALUE), converted from microseconds to milliseconds.
+const UNCONDITIONAL_PRECISION_MS = 16.667;
 
 // Stringified and evaluated in the target scope, so it must be self-contained.
 async function collectTimerSamples() {

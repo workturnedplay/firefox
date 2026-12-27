@@ -285,8 +285,10 @@ class SimplePackager:
                 manifest = file.open().read()
                 try:
                     parsed = json.loads(manifest)
-                except ValueError:
-                    pass
+                except ValueError as e:
+                    raise ValueError(
+                        f"Invalid JSON in manifest {path!r}: {e}"
+                    ) from e
                 if isinstance(parsed, dict) and "manifest_version" in parsed:
                     self._add_addon(mozpath.dirname(path), True)
 

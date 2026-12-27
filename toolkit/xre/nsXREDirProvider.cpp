@@ -598,10 +598,12 @@ nsXREDirProvider::GetDirectory(nsIFile** aResult) {
   return mProfileDir->Clone(aResult);
 }
 
-void nsXREDirProvider::InitializeUserPrefs() {
+nsresult nsXREDirProvider::InitializeUserPrefs() {
   if (!mPrefsInitialized) {
-    mozilla::Preferences::InitializeUserPrefs();
+    return mozilla::Preferences::InitializeUserPrefs();
   }
+
+  return NS_OK;
 }
 
 void nsXREDirProvider::FinishInitializingUserPrefs() {

@@ -2094,7 +2094,7 @@ class PreferencesImpl {
   // the prefs file if successful, or nullptr on failure.
   already_AddRefed<nsIFile> ReadSavedPrefs();
   // Loads the user.js file from the profile if present.
-  void ReadUserOverridePrefs();
+  nsresult ReadUserOverridePrefs();
   nsresult MakeBackupPrefFile(nsIFile* aFile);
   // Off main thread is only respected for the default aFile value (nullptr).
   nsresult SavePrefFileInternal(nsIFile* aFile, SaveMethod aSaveMethod);
@@ -5028,7 +5028,7 @@ void Preferences::InitSnapshot(
 }
 
 /* static */
-void Preferences::InitializeUserPrefs() {
+nsresult Preferences::InitializeUserPrefs() {
   MOZ_ASSERT(XRE_IsParentProcess());
   MOZ_ASSERT(!sPImpl->mCurrentFile, "Should only initialize prefs once");
 
@@ -5038,12 +5038,14 @@ void Preferences::InitializeUserPrefs() {
   sPImpl->ResetUserPrefs();
 
   nsCOMPtr<nsIFile> prefsFile = sPImpl->ReadSavedPrefs();
-  sPImpl->ReadUserOverridePrefs();
+  nsresult rv = sPImpl->ReadUserOverridePrefs();
 
   sPImpl->mDirty = false;
 
   // Don't set mCurrentFile until we're done so that dirty flags work properly.
   sPImpl->mCurrentFile = std::move(prefsFile);
+
+  return rv;
 }
 
 /* static */
@@ -5529,16 +5531,21 @@ already_AddRefed<nsIFile> PreferencesImpl::ReadSavedPrefs() {
   return file.forget();
 }
 
-void PreferencesImpl::ReadUserOverridePrefs() {
+nsresult PreferencesImpl::ReadUserOverridePrefs() {
   nsCOMPtr<nsIFile> aFile;
   nsresult rv =
       NS_GetSpecialDirectory(NS_APP_PREFS_50_DIR, getter_AddRefs(aFile));
   if (NS_WARN_IF(NS_FAILED(rv))) {
-    return;
+    return NS_OK;
   }
 
   aFile->AppendNative("user.js"_ns);
   rv = openPrefFile(aFile, PrefValueKind::User);
+
+  // The parser recovers from syntax errors and continues parsing, but returns
+  // NS_ERROR_FILE_CORRUPTED if any errors occurred. Do not allow startup with
+  // potentially incomplete user preferences.
+  return rv == NS_ERROR_FILE_CORRUPTED ? rv : NS_OK;
 }
 
 nsresult PreferencesImpl::MakeBackupPrefFile(nsIFile* aFile) {

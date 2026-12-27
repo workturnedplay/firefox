@@ -106,8 +106,9 @@ class Preferences final : public nsIPrefService,
   // Returns true if the Preferences service is available, false otherwise.
   static bool IsServiceAvailable();
 
-  // Initialize user prefs from prefs.js/user.js
-  static void InitializeUserPrefs();
+  // Initialize user prefs from prefs.js/user.js.
+  // Returns NS_ERROR_FILE_CORRUPTED if user.js contains syntax errors.
+  static nsresult InitializeUserPrefs();
   static void FinishInitializingUserPrefs();
 
   // Returns the singleton instance which is addreffed.

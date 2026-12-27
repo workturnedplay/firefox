@@ -6459,7 +6459,18 @@ nsresult XREMain::XRE_mainRun() {
 
     // Initialize user preferences before notifying startup observers so they're
     // ready in time for early consumers, such as the component loader.
-    mDirProvider.InitializeUserPrefs();
+    rv = mDirProvider.InitializeUserPrefs();
+    if (rv == NS_ERROR_FILE_CORRUPTED) {
+      Output(
+          true,
+          "Firefox cannot start because your profile's user.js file contains "
+          "syntax errors.\n\n"
+          "Some preferences may not have been applied. Continuing with "
+          "incomplete preferences could compromise your privacy or security.\n\n"
+          "Correct the syntax errors in user.js and restart Firefox.");
+      return rv;
+    }
+    NS_ENSURE_SUCCESS(rv, rv);
 
     // Now that preferences are loaded the profile service may be able to
     // determine the correct startup profile.

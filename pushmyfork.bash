@@ -13,9 +13,9 @@ firefox_git_require_work_branch
 git merge-base --is-ancestor "$FIREFOX_BASE_BRANCH" "$FIREFOX_WORK_BRANCH" ||
     firefox_git_die "Working branch does not contain current main. Run update-firefox-source.sh first."
 
-printf '%s\n' '===== Publishing fork main ====='
-git push "$FIREFOX_FORK_REMOTE" \
-    "$FIREFOX_BASE_BRANCH:$FIREFOX_BASE_BRANCH"
+printf '%s\n' "===== not Publishing fork main (that is updater's job) ====="
+#git push "$FIREFOX_FORK_REMOTE" \
+#    "$FIREFOX_BASE_BRANCH:$FIREFOX_BASE_BRANCH"
 
 printf '\n%s\n' '===== Publishing daily patches branch ====='
 git push -u --force-with-lease "$FIREFOX_FORK_REMOTE" \

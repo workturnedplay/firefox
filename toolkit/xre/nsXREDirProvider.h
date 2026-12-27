@@ -54,7 +54,7 @@ class nsXREDirProvider final : public nsIDirectoryServiceProvider2,
 
   nsresult SetProfile(nsIFile* aProfileDir, nsIFile* aProfileLocalDir);
 
-  nsresult InitializeUserPrefs();
+  nsresult InitializeUserPrefs(nsCString& aFirstParseError);
   void FinishInitializingUserPrefs();
 
   void DoShutdown();

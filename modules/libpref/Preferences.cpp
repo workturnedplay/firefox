@@ -2094,7 +2094,7 @@ class PreferencesImpl {
   // the prefs file if successful, or nullptr on failure.
   already_AddRefed<nsIFile> ReadSavedPrefs();
   // Loads the user.js file from the profile if present.
-  nsresult ReadUserOverridePrefs();
+  nsresult ReadUserOverridePrefs(nsCString& aFirstParseError);
   nsresult MakeBackupPrefFile(nsIFile* aFile);
   // Off main thread is only respected for the default aFile value (nullptr).
   nsresult SavePrefFileInternal(nsIFile* aFile, SaveMethod aSaveMethod);
@@ -2618,6 +2618,8 @@ bool prefs_parser_parse(const char* aPath, PrefValueKind aKind,
                         PrefsParserPrefFn aPrefFn, PrefsParserErrorFn aErrorFn);
 }
 
+static thread_local nsCString* sFirstPrefsParserError = nullptr;
+
 class Parser {
  public:
   Parser() = default;
@@ -2639,6 +2641,11 @@ class Parser {
   }
 
   static void HandleError(const char* aFullMsg, uint64_t aStaticMsgOffset) {
+    // Capture the first error for startup's fatal user.js diagnostic.
+    if (sFirstPrefsParserError && sFirstPrefsParserError->IsEmpty()) {
+      sFirstPrefsParserError->Assign(aFullMsg);
+    }
+
     nsresult rv;
     nsCOMPtr<nsIConsoleService> console =
         do_GetService("@mozilla.org/consoleservice;1", &rv);
@@ -4107,7 +4114,9 @@ void Preferences::HandleDirty() {
   }
 }
 
-static nsresult openPrefFile(nsIFile* aFile, PrefValueKind aKind);
+static nsresult openPrefFile(
+    nsIFile* aFile, PrefValueKind aKind,
+    nsCString* aFirstParseError = nullptr);
 
 static nsresult parsePrefData(const nsCString& aData, PrefValueKind aKind);
 
@@ -5028,7 +5037,7 @@ void Preferences::InitSnapshot(
 }
 
 /* static */
-nsresult Preferences::InitializeUserPrefs() {
+nsresult Preferences::InitializeUserPrefs(nsCString& aFirstParseError) {
   MOZ_ASSERT(XRE_IsParentProcess());
   MOZ_ASSERT(!sPImpl->mCurrentFile, "Should only initialize prefs once");
 
@@ -5038,7 +5047,7 @@ nsresult Preferences::InitializeUserPrefs() {
   sPImpl->ResetUserPrefs();
 
   nsCOMPtr<nsIFile> prefsFile = sPImpl->ReadSavedPrefs();
-  nsresult rv = sPImpl->ReadUserOverridePrefs();
+  nsresult rv = sPImpl->ReadUserOverridePrefs(aFirstParseError);
 
   sPImpl->mDirty = false;
 
@@ -5531,7 +5540,9 @@ already_AddRefed<nsIFile> PreferencesImpl::ReadSavedPrefs() {
   return file.forget();
 }
 
-nsresult PreferencesImpl::ReadUserOverridePrefs() {
+nsresult PreferencesImpl::ReadUserOverridePrefs(
+    nsCString& aFirstParseError) {
+  aFirstParseError.Truncate();
   nsCOMPtr<nsIFile> aFile;
   nsresult rv =
       NS_GetSpecialDirectory(NS_APP_PREFS_50_DIR, getter_AddRefs(aFile));
@@ -5540,7 +5551,7 @@ nsresult PreferencesImpl::ReadUserOverridePrefs() {
   }
 
   aFile->AppendNative("user.js"_ns);
-  rv = openPrefFile(aFile, PrefValueKind::User);
+  rv = openPrefFile(aFile, PrefValueKind::User, &aFirstParseError);
 
   // The parser recovers from syntax errors and continues parsing, but returns
   // NS_ERROR_FILE_CORRUPTED if any errors occurred. Do not allow startup with
@@ -5756,7 +5767,8 @@ nsresult PreferencesImpl::WritePrefFile(
 #undef REJECT_IF_PROMISE_HOLDER_EXISTS
 }
 
-static nsresult openPrefFile(nsIFile* aFile, PrefValueKind aKind) {
+static nsresult openPrefFile(nsIFile* aFile, PrefValueKind aKind,
+                             nsCString* aFirstParseError) {
   MOZ_ASSERT(XRE_IsParentProcess());
 
   nsCString data = MOZ_TRY(URLPreloader::ReadFile(aFile));
@@ -5764,8 +5776,17 @@ static nsresult openPrefFile(nsIFile* aFile, PrefValueKind aKind) {
   nsAutoString path;
   aFile->GetPath(path);
 
-  return parsePrefFileData(aKind, NS_ConvertUTF16toUTF8(path).get(), data,
-                           Parser::HandlePref, Parser::HandleError);
+  // The parser invokes its callbacks synchronously on this thread. Preserve
+  // any previous capture destination in case parsing is nested.
+  nsCString* previousParseError = sFirstPrefsParserError;
+  sFirstPrefsParserError = aFirstParseError;
+
+  nsresult rv =
+      parsePrefFileData(aKind, NS_ConvertUTF16toUTF8(path).get(), data,
+                        Parser::HandlePref, Parser::HandleError);
+
+  sFirstPrefsParserError = previousParseError;
+  return rv;
 }
 
 static nsresult parsePrefData(const nsCString& aData, PrefValueKind aKind) {

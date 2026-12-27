@@ -108,7 +108,7 @@ class Preferences final : public nsIPrefService,
 
   // Initialize user prefs from prefs.js/user.js.
   // Returns NS_ERROR_FILE_CORRUPTED if user.js contains syntax errors.
-  static nsresult InitializeUserPrefs();
+  static nsresult InitializeUserPrefs(nsCString& aFirstParseError);
   static void FinishInitializingUserPrefs();
 
   // Returns the singleton instance which is addreffed.

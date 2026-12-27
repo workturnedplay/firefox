@@ -290,6 +290,17 @@ tab-split-view-wrapper[dragtarget] {
   }
 }
 
+/*
+ * Keep the active tab visually distinct regardless of the active theme.
+ * Forced-colors mode retains the system-provided selection colors.
+ */
+@media not (forced-colors) {
+  .tabbrowser-tab[visuallyselected] > .tab-stack {
+    --tab-background-color-selected: #ffa500;
+    --tab-text-color-selected: rgb(64, 42, 0);
+  }
+}
+
 .tab-content {
   color: var(--tab-text-color);
   position: relative;

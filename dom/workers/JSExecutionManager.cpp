@@ -21,9 +21,10 @@ using RequestState = JSExecutionManager::RequestState;
 static StaticRefPtr<JSExecutionManager> sSABSerializationManager;
 
 void JSExecutionManager::Initialize() {
-  if (StaticPrefs::dom_workers_serialized_sab_access()) {
-    sSABSerializationManager = MakeRefPtr<JSExecutionManager>(1);
-  }
+  // Serialize JavaScript execution across environments sharing a
+  // SharedArrayBuffer, preventing concurrent execution from providing
+  // a high-resolution timing source.
+  sSABSerializationManager = MakeRefPtr<JSExecutionManager>(1);
 }
 
 void JSExecutionManager::Shutdown() { sSABSerializationManager = nullptr; }

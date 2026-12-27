@@ -197,10 +197,6 @@ bool StructuredCloneCallbacksCanTransfer(JSContext* aCx,
 
 bool StructuredCloneCallbacksSharedArrayBuffer(JSContext* cx, bool aReceiving,
                                                void* aClosure) {
-  if (!StaticPrefs::dom_workers_serialized_sab_access()) {
-    return true;
-  }
-
   WorkerPrivate* workerPrivate = GetCurrentThreadWorkerPrivate();
 
   if (workerPrivate) {

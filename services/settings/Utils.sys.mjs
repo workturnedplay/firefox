@@ -74,7 +74,11 @@ ChromeUtils.defineLazyGetter(lazy, "allowServerURL", () => {
     return true;
   }
 
-  log.warn("Ignoring preference override of remote settings server");
+  log.warn(
+    `Ignoring preference override of remote settings server. ` +
+      `Configured URL: "${lazy.gServerURL}". ` +
+      `Using built-in URL instead: "${AppConstants.REMOTE_SETTINGS_SERVER_URLS[0]}".`
+  );
   log.warn(
     "Allow by setting MOZ_REMOTE_SETTINGS_DEVTOOLS=1 in the environment"
   );

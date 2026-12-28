@@ -6,6 +6,7 @@ import builtins
 import json
 import os
 import platform
+import sys
 import tempfile
 import time
 import uuid
@@ -27,6 +28,81 @@ __all__ = [
     "ThunderbirdProfile",
     "create_profile",
 ]
+
+
+def _report_invalid_utf8(path):
+    """Report invalid UTF-8 bytes without modifying the file."""
+    try:
+        with builtins.open(path, "rb") as f:
+            data = f.read()
+    except FileNotFoundError:
+        return
+    except OSError as exc:
+        print(
+            f"mozprofile: could not check UTF-8 encoding of {path}: {exc}",
+            file=sys.stderr,
+        )
+        return
+
+    # surrogateescape maps each undecodable byte to U+DC80..U+DCFF,
+    # allowing us to locate every invalid byte while retaining its offset.
+    text = data.decode("utf-8", errors="surrogateescape")
+
+    byte_offset = 0
+    line_number = 1
+    line_start = 0
+    index = 0
+    error_count = 0
+
+    while index < len(text):
+        codepoint = ord(text[index])
+
+        if 0xDC80 <= codepoint <= 0xDCFF:
+            start_offset = byte_offset
+            invalid_bytes = bytearray()
+
+            # Group adjacent invalid bytes into one diagnostic.
+            while index < len(text):
+                codepoint = ord(text[index])
+                if not 0xDC80 <= codepoint <= 0xDCFF:
+                    break
+
+                invalid_bytes.append(codepoint - 0xDC00)
+                byte_offset += 1
+                index += 1
+
+            line_end = data.find(b"\n", byte_offset)
+            if line_end == -1:
+                line_end = len(data)
+
+            line = data[line_start:line_end]
+            byte_column = start_offset - line_start + 1
+
+            print(
+                f"{path}:{line_number}:{byte_column}: "
+                f"invalid UTF-8 bytes {bytes(invalid_bytes).hex(' ')} "
+                f"(absolute byte offset {start_offset})",
+                file=sys.stderr,
+            )
+            print(f"  line bytes: {line!r}", file=sys.stderr)
+
+            error_count += 1
+            continue
+
+        byte_offset += len(text[index].encode("utf-8"))
+
+        if text[index] == "\n":
+            line_number += 1
+            line_start = byte_offset
+
+        index += 1
+
+    if error_count:
+        print(
+            f"mozprofile: found {error_count} invalid UTF-8 byte run(s) "
+            f"in {path}; the bytes were not modified.",
+            file=sys.stderr,
+        )
 
 
 class BaseProfile(metaclass=ABCMeta):
@@ -222,6 +298,7 @@ class Profile(BaseProfile):
 
         # Preferences files written to
         self.written_prefs = set()
+        self._checked_utf8_files = set()
 
         # Our magic markers
         nonce = "%s %s" % (str(time.time()), uuid.uuid4())
@@ -299,6 +376,11 @@ class Profile(BaseProfile):
     def set_preferences(self, preferences, filename="user.js"):
         """Adds preferences dict to profile preferences"""
         prefs_file = os.path.join(self.profile, filename)
+
+        if filename == "user.js" and filename not in self._checked_utf8_files:
+            self._checked_utf8_files.add(filename)
+            _report_invalid_utf8(prefs_file)
+
         with builtins.open(prefs_file, "a") as f:
             if not preferences:
                 return
@@ -341,7 +423,10 @@ class Profile(BaseProfile):
         """
 
         path = os.path.join(self.profile, filename)
-        with builtins.open(path, encoding="utf-8") as f:
+        # Preserve unrelated invalid UTF-8 bytes while removing our markers.
+        with builtins.open(
+            path, encoding="utf-8", errors="surrogateescape"
+        ) as f:
             lines = f.read().splitlines()
 
         def last_index(_list, value):
@@ -379,7 +464,9 @@ class Profile(BaseProfile):
 
         # write the prefs
         cleaned_prefs = "\n".join(lines[:s] + lines[e + 1 :])
-        with builtins.open(path, "w") as f:
+        with builtins.open(
+            path, "w", encoding="utf-8", errors="surrogateescape"
+        ) as f:
             f.write(cleaned_prefs)
         return True
 

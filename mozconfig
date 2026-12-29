@@ -4,6 +4,16 @@ export MOZ_INCLUDE_SOURCE_INFO=1
 #export MOZ_SOURCE_REPO=https://github.com/mozilla-firefox/firefox
 export MOZ_SOURCE_REPO=https://github.com/workturnedplay/firefox
 
+# MOZ_REQUIRE_SIGNING is a zero-argument configure option; leave its value
+# empty rather than setting it to 0.
+# On non-release, non-beta, non-ESR builds, xpinstall.signatures.required
+# controls regular extension signature enforcement at runtime.
+# Language-pack signatures remain separately controlled by
+# extensions.langpacks.signatures.required.
+# INSTALL_REQUIREBUILTINCERTS and UPDATE_REQUIREBUILTINCERTS independently
+# restrict signed add-on certificates to roots bundled with Firefox.
+export MOZ_REQUIRE_SIGNING=
+
 ac_add_options --disable-debug
 
 

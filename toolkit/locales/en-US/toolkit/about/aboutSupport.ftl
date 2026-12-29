@@ -97,12 +97,12 @@ show-dir-label =
 environment-variables-title = Environment Variables
 environment-variables-name = Name
 environment-variables-value = Value
-modified-key-prefs-title = Important Modified Preferences
+modified-key-prefs-title = All Modified Preferences
 modified-prefs-name = Name
 modified-prefs-value = Value
 user-js-title = user.js Preferences
 user-js-description = Your profile folder contains a <a data-l10n-name="user-js-link">user.js file</a>, which includes preferences that were not created by { -brand-short-name }.
-locked-key-prefs-title = Important Locked Preferences
+locked-key-prefs-title = All Locked Preferences
 locked-prefs-name = Name
 locked-prefs-value = Value
 graphics-title = Graphics

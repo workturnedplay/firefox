@@ -133,8 +133,8 @@ td.integer {
 
 .pref-value {
   width: 30%;
-  white-space: nowrap;
-  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 #crashes-table th:first-child {

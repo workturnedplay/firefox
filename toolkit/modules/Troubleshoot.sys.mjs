@@ -12,118 +12,9 @@ ChromeUtils.defineESModuleGetters(lazy, {
   PlacesDBUtils: "resource://gre/modules/PlacesDBUtils.sys.mjs",
 });
 
-// We use a list of prefs for display to make sure we only show prefs that
-// are useful for support and won't compromise the user's privacy.  Note that
-// entries are *prefixes*: for example, "accessibility." applies to all prefs
-// under the "accessibility.*" branch.  To exclude entries, add them to
-// PREF_REGEXES_NOT_TO_DISPLAY or PREFS_UNIMPORTANT_LOCKED.
-const PREFS_FOR_DISPLAY = [
-  "accessibility.",
-  "apz.",
-  "browser.cache.",
-  "browser.contentblocking.category",
-  "browser.contentanalysis.",
-  "browser.display.",
-  "browser.download.always_ask_before_handling_new_types",
-  "browser.download.enable_spam_prevention",
-  "browser.download.folderList",
-  "browser.download.improvements_to_download_panel",
-  "browser.download.lastDir.savePerSite",
-  "browser.download.manager.addToRecentDocs",
-  "browser.download.manager.resumeOnWakeDelay",
-  "browser.download.open_pdf_attachments_inline",
-  "browser.download.preferred.",
-  "browser.download.skipConfirmLaunchExecutable",
-  "browser.download.start_downloads_in_tmp_dir",
-  "browser.download.useDownloadDir",
-  "browser.fixup.",
-  "browser.history_expire_",
-  "browser.link.open_newwindow",
-  "browser.places.",
-  "browser.privatebrowsing.",
-  "browser.search.context.loadInBackground",
-  "browser.search.lastEngineIgnored",
-  "browser.search.lastSettingsCorruptTime",
-  "browser.search.log",
-  "browser.search.openintab",
-  "browser.search.param",
-  "browser.search.region",
-  "browser.search.searchEnginesURL",
-  "browser.search.suggest.enabled",
-  "browser.search.update",
-  "browser.sessionstore.",
-  "browser.startup.homepage",
-  "browser.startup.page",
-  "browser.tabs.",
-  "browser.theme.",
-  "browser.toolbars.",
-  "browser.urlbar.",
-  "browser.zoom.",
-  "doh-rollout.",
-  "dom.",
-  "extensions.backgroundServiceWorker.enabled",
-  "extensions.checkCompatibility",
-  "extensions.eventPages.enabled",
-  "extensions.formautofill.",
-  "extensions.lastAppVersion",
-  "extensions.quarantinedDomains.enabled",
-  "extensions.InstallTrigger.enabled",
-  "fission.autostart",
-  "font.",
-  "general.autoScroll",
-  "general.useragent.",
-  "gfx.",
-  "html5.",
-  "identity.fxaccounts.enabled",
-  "idle.",
-  "image.",
-  "javascript.",
-  "keyword.",
-  "layers.",
-  "layout.css.",
-  "layout.display-list.",
-  "layout.frame_rate",
-  "media.",
-  "mousewheel.",
-  "network.",
-  "permissions.default.image",
-  "places.",
-  "plugin.",
-  "plugins.",
-  "privacy.",
-  "security.",
-  "services.sync.declinedEngines",
-  "services.sync.lastPing",
-  "services.sync.lastSync",
-  "services.sync.numClients",
-  "services.sync.engine.",
-  "signon.",
-  "storage.vacuum.last.",
-  "svg.",
-  "toolkit.startup.recent_crashes",
-  "ui.osk.enabled",
-  "ui.osk.detect_physical_keyboard",
-  "ui.osk.require_tablet_mode",
-  "ui.osk.debug.keyboardDisplayReason",
-  "webgl.",
-  "widget.dmabuf",
-  "widget.use-xdg-desktop-portal",
-  "widget.use-xdg-desktop-portal.file-picker",
-  "widget.use-xdg-desktop-portal.mime-handler",
-  "widget.gtk.overlay-scrollbars.enabled",
-  "widget.wayland",
-];
-
-// The list of prefs we don't display, unlike the list of prefs for display,
-// is a list of regular expressions.
-const PREF_REGEXES_NOT_TO_DISPLAY = [
-  /^browser[.]fixup[.]domainwhitelist[.]/,
-  /^dom[.]push[.]userAgentID/,
-  /^media[.]webrtc[.]debug[.]aec_log_dir/,
-  /^media[.]webrtc[.]debug[.]log_file/,
-  /^print[.].*print_to_filename$/,
-  /^network[.]proxy[.]/,
-];
+// Include the complete preference tree in about:support. The filter supplied
+// to getPrefList determines which preferences are reported.
+const PREFS_FOR_DISPLAY = [""];
 
 // Table of getters for various preference types.
 const PREFS_GETTERS = {};
@@ -135,16 +26,6 @@ PREFS_GETTERS[Ci.nsIPrefBranch.PREF_INT] = (prefs, name) =>
 PREFS_GETTERS[Ci.nsIPrefBranch.PREF_BOOL] = (prefs, name) =>
   prefs.getBoolPref(name);
 
-// List of unimportant locked prefs (won't be shown on the troubleshooting
-// session). You only need to add prefs here if they are matched by
-// PREFS_FOR_DISPLAY yet not by PREF_REGEXES_NOT_TO_DISPLAY.
-const PREFS_UNIMPORTANT_LOCKED = [
-  "dom.postMessage.sharedArrayBuffer.bypassCOOP_COEP.insecure.enabled",
-  "extensions.backgroundServiceWorker.enabled",
-  "privacy.restrict3rdpartystorage.url_decorations",
-  "security.storage.encryption.sqlite.enabled",
-];
-
 function getPref(name) {
   let type = Services.prefs.getPrefType(name);
   if (!(type in PREFS_GETTERS)) {
@@ -153,15 +34,11 @@ function getPref(name) {
   return PREFS_GETTERS[type](Services.prefs, name);
 }
 
-// Return the preferences filtered by PREF_REGEXES_NOT_TO_DISPLAY and PREFS_FOR_DISPLAY
-// and also by the custom 'filter'-ing function.
+// Return preferences matching the supplied filter within the supplied prefixes.
 function getPrefList(filter, allowlist = PREFS_FOR_DISPLAY) {
   return allowlist.reduce(function (prefs, branch) {
     Services.prefs.getChildList(branch).forEach(function (name) {
-      if (
-        filter(name) &&
-        !PREF_REGEXES_NOT_TO_DISPLAY.some(re => re.test(name))
-      ) {
+      if (filter(name)) {
         prefs[name] = getPref(name);
       }
     });
@@ -504,11 +381,7 @@ var dataProviders = {
 
   lockedPreferences: function lockedPreferences(done) {
     done(
-      getPrefList(
-        name =>
-          !PREFS_UNIMPORTANT_LOCKED.includes(name) &&
-          Services.prefs.prefIsLocked(name)
-      )
+      getPrefList(name => Services.prefs.prefIsLocked(name))
     );
   },
 

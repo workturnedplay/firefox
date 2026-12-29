@@ -59,10 +59,7 @@ function prefsTable(data) {
   return sortedArrayFromObject(data).map(function ([name, value]) {
     return $.new("tr", [
       $.new("td", name, "pref-name"),
-      // Very long preference values can cause users problems when they
-      // copy and paste them into some text editors.  Long values generally
-      // aren't useful anyway, so truncate them to a reasonable length.
-      $.new("td", String(value).substr(0, 120), "pref-value"),
+      $.new("td", String(value), "pref-value"),
     ]);
   });
 }

@@ -615,7 +615,10 @@ Preferences.addSetting({
   id: "acceptLanguages",
   pref: "intl.accept_languages",
   get(prefVal, _, setting) {
-    if (setting.pref.defaultValue != prefVal) {
+    if (
+      typeof prefVal === "string" &&
+      setting.pref.defaultValue != prefVal
+    ) {
       const prefLanguages = [];
       for (const lang of prefVal.split(/\s*,\s*/)) {
         try {

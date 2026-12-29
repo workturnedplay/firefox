@@ -6,6 +6,7 @@ script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 # shellcheck source=firefox-git-common.sh
 source "$script_dir/firefox-git-common.sh"
 
+firefox_git_require_git_bash
 firefox_git_prepare "$script_dir"
 firefox_git_require_work_branch
 

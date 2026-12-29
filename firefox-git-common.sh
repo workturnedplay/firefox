@@ -27,6 +27,18 @@ firefox_git_prepare() {
     firefox_git_require_no_operation
 }
 
+firefox_git_require_git_bash() {
+    local git_executable
+
+    git_executable="$(type -P git)" ||
+        firefox_git_die "Could not locate the Git executable from PATH."
+
+    if [[ "${git_executable,,}" == *mozilla-build* ]]; then
+        firefox_git_die \
+            "MozillaBuild's Git ('$git_executable') is blocked by the current firewall rules. Run this script from Git Bash instead, where 'type -P git' should resolve to /mingw64/bin/git."
+    fi
+}
+
 firefox_git_require_clean_worktree() {
     local status
 

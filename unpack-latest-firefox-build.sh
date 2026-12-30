@@ -19,6 +19,7 @@ cleanup() {
   trap - EXIT
 
   # Restore the previous build if replacement did not complete.
+  # Otherwise, retain it as a timestamped backup.
   if [[ -n "$backup_dir" && -d "$backup_dir" ]]; then
     if [[ ! -e "$CURRENT_DIR" && ! -L "$CURRENT_DIR" ]]; then
       if ! mv -- "$backup_dir" "$CURRENT_DIR"; then
@@ -26,11 +27,8 @@ cleanup() {
           "$backup_dir" >&2
       fi
     else
-      # A new build is in place; the previous one is no longer needed.
-      if ! rm -rf -- "$backup_dir"; then
-        printf 'WARNING: Could not remove previous build:\n  %s\n' \
-          "$backup_dir" >&2
-      fi
+      printf 'Previous Firefox build retained at:\n  %s\n' \
+        "$backup_dir"
     fi
   fi
 
@@ -87,7 +85,8 @@ if [[ -e "$CURRENT_DIR" || -L "$CURRENT_DIR" ]]; then
   [[ -d "$CURRENT_DIR" && ! -L "$CURRENT_DIR" ]] ||
     die "Existing destination is not a regular directory: $CURRENT_DIR"
 
-  backup_dir="$DEST_DIR/.firefox-backup.$$"
+  backup_stamp="$(date +%Y%m%d-%H%M%S)"
+  backup_dir="$DEST_DIR/.firefox-backup.$backup_stamp"
 
   [[ ! -e "$backup_dir" && ! -L "$backup_dir" ]] ||
     die "Backup path already exists: $backup_dir"

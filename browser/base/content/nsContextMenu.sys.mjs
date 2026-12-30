@@ -1104,14 +1104,19 @@ export class nsContextMenu {
         (!this.onLink || this.userSelectionIncludesLink));
     if (canShowCopy) {
       let copyItem = this.document.getElementById("context-copy");
-      // For selected links and plain text links outside of inputs, move Copy
-      // below "Copy Link" and "Copy Clean Link", labelled "Copy Selection".
-      // Otherwise, keep it with other items.
+      // For selected links outside of inputs, move Copy below "Copy Link"
+      // and "Copy Clean Link", labelled "Copy Selection".
+      // For detected plain-text URLs, keep the regular Copy action first,
+      // ahead of the Open Link actions.
+      const isPlainTextLinkSelection =
+        this.isContentSelected && this.onPlainTextLink && !this.onTextInput;
       const isLinkSelection =
-        this.isContentSelected &&
-        (this.onLink || this.onPlainTextLink) &&
-        !this.onTextInput;
-      if (isLinkSelection) {
+        this.isContentSelected && this.onLink && !this.onTextInput;
+      if (isPlainTextLinkSelection) {
+        this.document
+          .getElementById("context-openlinkincurrent")
+          .before(copyItem);
+      } else if (isLinkSelection) {
         this.document.getElementById("context-sep-copylink").before(copyItem);
       } else {
         this.document.getElementById("context-paste").before(copyItem);

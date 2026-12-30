@@ -57,6 +57,7 @@ add_task(async function () {
     <p id="topDomainIllegalNumberStart">example.4com</p>
     <p id="topDomainIllegalNumberMid">example.co4m</p>
     <p id="illegalNumberBeforePort">example.com4:8080</p>
+    <p id="dottedPreferenceName">browser.newtabpage.shouldInitialize</p>
   </div>
 </div>
 `;
@@ -294,6 +295,19 @@ add_task(async function () {
       expectLinks: true,
       expectedLink: "http://example.com:8080/",
       message: "Link options should show for example.com:8080",
+    },
+    {
+      id: "dotted-preference-name",
+      selection: {
+        startNode: "dottedPreferenceName",
+        startIndex: 0,
+        endNode: "dottedPreferenceName",
+        endIndex: "browser.newtabpage.shouldInitialize".length,
+      },
+      expectLinks: true,
+      expectCopyFirst: true,
+      message:
+        "Link options should show for browser.newtabpage.shouldInitialize",
     },
 
     // ---- Non-URL selections ----
@@ -603,6 +617,26 @@ add_task(async function () {
       testLinkExpected(
         test.expectedLink,
         `Expected link URL for ${test.id} selection: ${test.expectedLink}`
+      );
+    }
+
+    if (test.expectCopyFirst) {
+      const visibleMenuItems = Array.from(
+        contentAreaContextMenu.children
+      ).filter(
+        item =>
+          item.localName == "menuitem" && BrowserTestUtils.isVisible(item)
+      );
+
+      is(
+        visibleMenuItems[0]?.id,
+        "context-copy",
+        "Copy is the first visible menu item for a plain-text URL selection"
+      );
+      is(
+        document.getElementById("context-copy").getAttribute("data-l10n-id"),
+        "text-action-copy",
+        "Plain-text URL selection uses the regular Copy label"
       );
     }
 

@@ -292,12 +292,41 @@ tab-split-view-wrapper[dragtarget] {
 
 /*
  * Keep the active tab visually distinct regardless of the active theme.
+ * A moving multicolor accent distinguishes it from tab-group colors.
  * Forced-colors mode retains the system-provided selection colors.
  */
 @media not (forced-colors) {
   .tabbrowser-tab[visuallyselected] > .tab-stack {
-    --tab-background-color-selected: #ffa500;
-    --tab-text-color-selected: rgb(64, 42, 0);
+    --tab-background-color-selected: #16383d;
+    --tab-text-color-selected: #ddf3f0;
+  }
+
+  .tabbrowser-tab[visuallyselected] > .tab-stack > .tab-content::before {
+    content: "";
+    position: absolute;
+    inset-block-start: calc(var(--tab-context-line-thickness, 2px) + 1px);
+    inset-inline: 8px;
+    block-size: 3px;
+    border-radius: 999px;
+    background-image: linear-gradient(
+      90deg,
+      #00d9f5 0%,
+      #b8f000 50%,
+      #a855f7 100%
+    );
+    pointer-events: none;
+  }
+
+@keyframes active-tab-accent-flow {
+  to {
+    background-position: 120px 0;
+  }
+}
+}
+
+@keyframes active-tab-accent-flow {
+  to {
+    background-position: 120px 0;
   }
 }
 

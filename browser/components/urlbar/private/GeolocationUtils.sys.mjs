@@ -84,6 +84,17 @@ class _GeolocationUtils {
    *   The pending request, or a new one if there's none.
    */
   #request() {
+    // Respect the global geolocation opt-out for Firefox-internal location
+    // lookups too. Otherwise internal features could bypass geo.enabled by
+    // requesting IP-based location directly from Merino.
+    if (!Services.prefs.getBoolPref("geo.enabled", true)) {
+      return Promise.resolve({
+        geolocation: null,
+        status: null,
+        httpStatus: null,
+      });
+    }
+
     if (!this.#pendingGeolocation) {
       this.#pendingGeolocation = this.#fetchGeolocation().finally(() => {
         this.#pendingGeolocation = null;

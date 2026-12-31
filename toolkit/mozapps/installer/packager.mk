@@ -144,7 +144,15 @@ make-package: FORCE
 	$(MAKE) make-package-internal
 ifeq (WINNT,$(OS_ARCH))
 ifeq ($(MOZ_PKG_FORMAT),ZIP)
+ifndef MOZ_AUTOMATION
+ifneq ($(MOZ_SKIP_LOCAL_INSTALLER),1)
 	$(MAKE) -C windows ZIP_IN='$(ABS_DIST)/$(PACKAGE)' installer
+else
+	@echo 'Skipping local Windows installer (MOZ_SKIP_LOCAL_INSTALLER=1)'
+endif
+else
+	$(MAKE) -C windows ZIP_IN='$(ABS_DIST)/$(PACKAGE)' installer
+endif
 endif
 endif
 ifdef MOZ_AUTOMATION
